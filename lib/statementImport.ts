@@ -1,6 +1,9 @@
 // Lógica pura da importação de extrato por imagem: valida a resposta da IA, monta rascunhos
 // para conferência e gera ids estáveis para não duplicar lançamentos ao reenviar o mesmo print.
 
+import type { Transaction } from '@/constants/types';
+import { dayKey } from './financialDate';
+
 export type StatementType = 'despesa' | 'receita';
 export interface StatementRow { descricao: string; valor: number; tipo: StatementType; data: string; categoria: string }
 export interface Draft {
@@ -10,6 +13,8 @@ export interface Draft {
   note?: string;
   /** Descrição como veio do extrato, quando o catálogo a renomeou. */
   original?: string;
+  /** Já existe um lançamento igual (mesma conta, tipo, valor e data ±1 dia): vem desmarcado. */
+  existing?: boolean;
 }
 /** Regra do usuário: o que aparece no extrato → como lançar. */
 export interface CatalogEntry {
@@ -160,4 +165,21 @@ export function learnCategory(memory: Record<string, string>, description: strin
   const next = { ...memory };
   if (category) next[key] = category; else delete next[key];
   return next;
+}
+
+/**
+ * Procura, entre os lançamentos já gravados, um que pareça o mesmo do print:
+ * mesma conta, mesmo tipo, mesmo valor (ou o total da compra parcelada) e data com até 1 dia de diferença.
+ * Também considera igual o que já foi importado antes pelo mesmo id.
+ */
+export function findExistingMatch(transactions: Transaction[], draft: Draft, accountId: string): Transaction | undefined {
+  if (!draft.date) return undefined;
+  const sameId = transactions.find(t => t.notificationImportId === draft.id);
+  if (sameId) return sameId;
+  const cents = Math.round(draft.amount * 100), day = Date.parse(draft.date + 'T12:00:00Z');
+  const totals = new Map<string, number>();
+  for (const t of transactions) if (t.groupId && t.totalInstallments) totals.set(t.groupId, (totals.get(t.groupId) || 0) + Math.round(t.amount * 100));
+  return transactions.find(t => t.accountId === accountId && t.type === draft.type && !t.isAdjustment &&
+    (Math.round(t.amount * 100) === cents || (t.groupId && t.totalInstallments ? totals.get(t.groupId) === cents : false)) &&
+    Math.abs(Date.parse(dayKey(t.purchaseDate || t.date) + 'T12:00:00Z') - day) <= DAY);
 }

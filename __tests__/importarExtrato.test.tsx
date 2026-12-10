@@ -115,7 +115,7 @@ describe('catálogo na tela', () => {
     expect(screen.getByText('Extrato: Padaria')).toBeTruthy();
     expect(screen.getByLabelText('Incluir Salário').props.accessibilityState.checked).toBe(false);
     expect(screen.getByText('Ignorado pelo catálogo.')).toBeTruthy();
-    expect(screen.getByLabelText('Categoria de Pão').props.value).toBe('Mercado');
+    expect(screen.getByLabelText('Categoria de Pão').props.accessibilityValue.text).toBe('Mercado');
   });
   it('Catalogar salva a regra, preservando a lembrança de categorias', async () => {
     mockStorage['@horizonte:statement_import'] = JSON.stringify({ categoryMemory: { x: 'Lazer' }, catalog: [] });
@@ -144,5 +144,77 @@ describe('catálogo na tela', () => {
     await act(async () => { fireEvent.press(screen.getByLabelText('Adicionar ao catálogo')); });
     expect(screen.getByText('Informe o texto que aparece no extrato.')).toBeTruthy();
     expect(mockStorage['@horizonte:statement_import']).toBeUndefined();
+  });
+});
+
+describe('seletor de categoria', () => {
+  it('lista as categorias existentes, permite escolher e limpar, e a escolha é salva', async () => {
+    const screen = render(<ImportarExtratoScreen />);
+    await load(screen);
+    const picker = () => screen.getByLabelText('Categoria de Padaria');
+    expect(picker().props.accessibilityValue.text).toBe('Alimentação');
+    fireEvent.press(picker());
+    expect(screen.getByLabelText('Categoria de Padaria: Sem categoria')).toBeTruthy();
+    expect(screen.getByLabelText('Categoria de Padaria: Alimentação').props.accessibilityState.selected).toBe(true);
+    expect(screen.queryByLabelText('Categoria de Padaria: Mercado')).toBeNull();
+    fireEvent.press(screen.getByLabelText('Categoria de Padaria: Sem categoria'));
+    expect(picker().props.accessibilityValue.text).toBe('Sem categoria');
+    expect(screen.queryByLabelText('Categoria de Padaria: Alimentação')).toBeNull();
+    fireEvent.press(picker());
+    fireEvent.press(screen.getByLabelText('Categoria de Padaria: Alimentação'));
+    await act(async () => { fireEvent.press(screen.getByLabelText(/^Importar \d+ lançamento/)); });
+    expect(mockStore.addTransaction).toHaveBeenCalledWith(expect.objectContaining({ description: 'Padaria', tag: 'Alimentação' }));
+  });
+  it('uma categoria que não existe mais continua visível e selecionável', async () => {
+    mockStorage['@horizonte:statement_import'] = JSON.stringify({ categoryMemory: {}, catalog: [{ id: 'a', match: 'Padaria', description: 'Pão', category: 'Antiga', action: 'lancar' }] });
+    const screen = render(<ImportarExtratoScreen />);
+    await load(screen, 'Pão');
+    expect(screen.getByLabelText('Categoria de Pão').props.accessibilityValue.text).toBe('Antiga');
+    fireEvent.press(screen.getByLabelText('Categoria de Pão'));
+    expect(screen.getByLabelText('Categoria de Pão: Antiga')).toBeTruthy();
+    expect(screen.getByLabelText('Categoria de Pão: Alimentação')).toBeTruthy();
+  });
+  it('no catálogo, a categoria também é escolhida na lista', async () => {
+    const screen = render(<ImportarExtratoScreen />);
+    fireEvent.press(screen.getByLabelText('Catálogo de estabelecimentos'));
+    fireEvent.changeText(screen.getByLabelText('Texto no extrato'), 'DL UberRides');
+    fireEvent.press(screen.getByLabelText('Categoria do catálogo'));
+    fireEvent.press(screen.getByLabelText('Categoria do catálogo: Alimentação'));
+    await act(async () => { fireEvent.press(screen.getByLabelText('Adicionar ao catálogo')); });
+    expect(JSON.parse(mockStorage['@horizonte:statement_import']).catalog[0]).toMatchObject({ match: 'DL UberRides', category: 'Alimentação' });
+  });
+});
+
+describe('comparação com lançamentos existentes', () => {
+  const tx = (o: any) => ({ id: 'x', description: 'Padaria Central', amount: 34.5, type: 'despesa', date: '2026-11-16T12:00:00.000Z', accountId: 'card', paid: false, ...o });
+  it('lançamento igual (conta, tipo, valor, ±1 dia) vem desmarcado, avisa e importa se o usuário marcar', async () => {
+    mockStore.transactions = [tx({ date: '2026-11-17T12:00:00.000Z' })];
+    const screen = render(<ImportarExtratoScreen />);
+    await load(screen);
+    expect(screen.getByText(/Parece já lançado: Padaria Central \(17\/11\/2026/)).toBeTruthy();
+    expect(screen.getByText(/1 lançamento\(s\) parecem já existir/)).toBeTruthy();
+    expect(screen.getByText(/^1 marcado\(s\)/)).toBeTruthy();
+    await act(async () => { fireEvent.press(screen.getByLabelText(/^Importar \d+ lançamento/)); });
+    expect(mockStore.addTransaction).not.toHaveBeenCalledWith(expect.objectContaining({ description: 'Padaria' }));
+  });
+  it('marcar um lançamento sinalizado importa sem cair no aviso de duplicata do cadastro', async () => {
+    mockStore.transactions = [tx({})];
+    const screen = render(<ImportarExtratoScreen />);
+    await load(screen);
+    fireEvent.press(screen.getAllByRole('checkbox')[0]);
+    await act(async () => { fireEvent.press(screen.getByLabelText(/^Importar \d+ lançamento/)); });
+    expect(mockStore.addTransaction).toHaveBeenCalledWith(expect.objectContaining({ description: 'Padaria', notificationImportOverride: true }));
+  });
+  it('outra conta, valor diferente ou mais de 1 dia de diferença não é duplicata', async () => {
+    mockStore.transactions = [tx({ accountId: 'bank' }), tx({ amount: 34.51 }), tx({ date: '2026-11-18T12:00:00.000Z' }), tx({ type: 'receita' })];
+    const screen = render(<ImportarExtratoScreen />);
+    await load(screen);
+    expect(screen.queryByText(/Parece já lançado/)).toBeNull();
+  });
+  it('receitas também são comparadas', async () => {
+    mockStore.transactions = [tx({ description: 'Salário X', amount: 5000, type: 'receita', date: '2026-11-05T12:00:00.000Z' })];
+    const screen = render(<ImportarExtratoScreen />);
+    await load(screen, 'Salário');
+    expect(screen.getByText(/Parece já lançado: Salário X/)).toBeTruthy();
   });
 });

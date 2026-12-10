@@ -3,9 +3,9 @@ import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, Activi
 import { useTheme } from '@/hooks/useTheme';
 import { useStoreContext } from '@/context/StoreContext';
 import { formatCurrency } from '@/lib/utils';
-import { financialDate } from '@/lib/financialDate';
+import { dayKey, financialDate } from '@/lib/financialDate';
 import { PossiblePurchaseDuplicateError } from '@/lib/duplicates';
-import { buildDrafts, CatalogEntry, Draft, learnCategory, normalizeText, parseExtraction } from '@/lib/statementImport';
+import { buildDrafts, CatalogEntry, Draft, findExistingMatch, learnCategory, normalizeText, parseExtraction } from '@/lib/statementImport';
 import { loadStatementSettings, saveCategoryMemory, saveStatementSettings } from '@/lib/statementSettings';
 
 type Phase = 'idle' | 'reading' | 'review' | 'saving';
@@ -18,6 +18,30 @@ function toBase64(file: Blob): Promise<string> {
     reader.onerror = () => reject(new Error('Não foi possível ler a imagem.'));
     reader.readAsDataURL(file);
   });
+}
+
+/** Lista de seleção de categoria (abre na própria linha, sem digitar). */
+function CategoryPicker({ label, value, options, onChange, disabled }: { label: string; value: string; options: string[]; onChange: (value: string) => void; disabled?: boolean }) {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  const list = value && !options.includes(value) ? [value, ...options] : options;
+  const surface = { backgroundColor: colors.card, borderColor: colors.border };
+  const choose = (next: string) => { onChange(next); setOpen(false); };
+  return (
+    <View style={styles.category}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={label} accessibilityValue={{ text: value || 'Sem categoria' }} accessibilityState={{ expanded: open, disabled: !!disabled }}
+        disabled={disabled} onPress={() => setOpen(v => !v)} style={[styles.input, surface]}>
+        <Text numberOfLines={1} style={{ color: value ? colors.foreground : colors.mutedForeground }}>{value || 'Sem categoria'} ▾</Text>
+      </TouchableOpacity>
+      {open && <View style={[styles.menu, surface]}>
+        {['', ...list].map(option => (
+          <TouchableOpacity key={option || '__none'} accessibilityRole="menuitem" accessibilityLabel={`${label}: ${option || 'Sem categoria'}`} accessibilityState={{ selected: option === value }} onPress={() => choose(option)} style={styles.menuItem}>
+            <Text style={{ color: option === value ? colors.primary : colors.foreground, fontWeight: option === value ? '700' : '400' }}>{option || 'Sem categoria'}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>}
+    </View>
+  );
 }
 
 export function ImportarExtratoScreen() {
@@ -64,14 +88,23 @@ export function ImportarExtratoScreen() {
         if (job.status === 'error') throw new Error(job.error);
         if (job.status === 'done') {
           const rows = parseExtraction(job.result);
-          const next = buildDrafts(rows, { accountId: account.id, year: numericYear, today, categoryMemory: memory.current, tags: tagLabels, catalog: catalogRef.current });
+          const built = buildDrafts(rows, { accountId: account.id, year: numericYear, today, categoryMemory: memory.current, tags: tagLabels, catalog: catalogRef.current });
+          let flagged = 0;
+          const next = built.map(d => {
+            const found = d.included && !d.problem ? findExistingMatch(transactions, d, account.id) : undefined;
+            if (!found) return d;
+            flagged++;
+            const when = dayKey(found.purchaseDate || found.date).split('-').reverse().join('/');
+            return { ...d, included: false, existing: true, note: `Parece já lançado: ${found.description} (${when}, ${formatCurrency(found.amount)}). Marque só se for outro lançamento.` };
+          });
           setDrafts(next); setDuplicates(new Set()); setOverride(new Set());
-          setPhase('review'); setMessage(rows.length ? '' : 'Nenhum lançamento encontrado no print.');
+          setPhase('review');
+          setMessage(!rows.length ? 'Nenhum lançamento encontrado no print.' : flagged ? `${flagged} lançamento(s) parecem já existir e vieram desmarcados.` : '');
           return;
         }
       }
     } catch (e) { setPhase('idle'); setMessage(e instanceof Error ? e.message : 'Falha ao ler o print.'); }
-  }, [account, year, tagLabels, today]);
+  }, [account, year, tagLabels, today, transactions]);
 
   const pick = () => {
     const input = document.createElement('input');
@@ -122,7 +155,7 @@ export function ImportarExtratoScreen() {
         await addTransaction({
           description: d.description, amount: d.amount, type: d.type, date: financialDate(d.date as string).toISOString(),
           accountId, tag: d.category || undefined, recurrence: 'unica', paid: !card, totalInstallments: 1,
-          paymentMethod: card ? 'credito' : 'debito', notificationImportId: d.id, notificationImportOverride: override.has(d.id),
+          paymentMethod: card ? 'credito' : 'debito', notificationImportId: d.id, notificationImportOverride: override.has(d.id) || !!d.existing,
         });
         saved.add(d.id);
         if (d.category) learned = learnCategory(learned, d.description, d.category);
@@ -171,7 +204,7 @@ export function ImportarExtratoScreen() {
         <View style={styles.row}>
           <TextInput accessibilityLabel="Texto no extrato" placeholder="Texto no extrato (ex.: DL UberRides)" placeholderTextColor={colors.mutedForeground} value={form.match} onChangeText={match => setForm(f => ({ ...f, match }))} style={[styles.input, styles.field, surface, text]} />
           <TextInput accessibilityLabel="Descrição padrão" placeholder="Descrição padrão (ex.: Uber)" placeholderTextColor={colors.mutedForeground} value={form.description} onChangeText={description => setForm(f => ({ ...f, description }))} style={[styles.input, styles.field, surface, text]} />
-          <TextInput accessibilityLabel="Categoria do catálogo" placeholder="Categoria" placeholderTextColor={colors.mutedForeground} value={form.category} onChangeText={category => setForm(f => ({ ...f, category }))} style={[styles.input, styles.category, surface, text]} />
+          <CategoryPicker label="Categoria do catálogo" value={form.category} options={tagLabels} onChange={category => setForm(f => ({ ...f, category }))} />
           <TextInput accessibilityLabel="Valor habitual" placeholder="Valor habitual" placeholderTextColor={colors.mutedForeground} value={form.usual} onChangeText={usual => setForm(f => ({ ...f, usual }))} style={[styles.input, styles.category, surface, text]} />
           {button(form.action === 'ignorar' ? 'Ação: Ignorar' : 'Ação: Lançar', () => setForm(f => ({ ...f, action: f.action === 'lancar' ? 'ignorar' : 'lancar' })))}
           {button('Adicionar ao catálogo', addFromForm, true)}
@@ -211,7 +244,7 @@ export function ImportarExtratoScreen() {
             <Text style={{ color: colors.destructive }}>{override.has(d.id) ? '☑' : '☐'} Possível duplicata — Importar mesmo assim</Text></TouchableOpacity>}
         </View>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Catalogar ${d.description}`} disabled={phase === 'saving'} onPress={() => void upsert({ match: d.original || d.description, description: d.description, category: d.category, action: 'lancar' })}><Text style={{ color: colors.primary, fontWeight: '700' }}>Catalogar</Text></TouchableOpacity>
-        <TextInput accessibilityLabel={`Categoria de ${d.description}`} value={d.category} onChangeText={category => patch(d.id, { category })} placeholder="Categoria" placeholderTextColor={colors.mutedForeground} style={[styles.input, styles.category, surface, text]} />
+        <CategoryPicker label={`Categoria de ${d.description}`} value={d.category} options={tagLabels} disabled={phase === 'saving'} onChange={category => patch(d.id, { category })} />
         <Text style={[styles.amount, { color: d.type === 'receita' ? colors.success : colors.foreground }]}>{d.type === 'receita' ? '+' : '−'}{formatCurrency(d.amount)}</Text>
       </View>)}
       <Text style={[styles.label, text]}>{selected.length} marcado(s) · receitas {formatCurrency(income)} · despesas {formatCurrency(expense)}</Text>
@@ -223,7 +256,7 @@ export function ImportarExtratoScreen() {
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 32, gap: 12 }, title: { fontSize: 22, fontWeight: '800' }, note: { fontSize: 13, lineHeight: 19 },
   card: { padding: 16, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, gap: 12 }, label: { fontSize: 14, fontWeight: '700' }, row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10, borderWidth: 1 }, input: { padding: 10, borderRadius: 10, borderWidth: 1, fontSize: 14 }, category: { width: 150 }, field: { width: 260 },
+  chip: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10, borderWidth: 1 }, input: { padding: 10, borderRadius: 10, borderWidth: 1, fontSize: 14 }, category: { width: 170 }, menu: { marginTop: 4, borderWidth: 1, borderRadius: 10, paddingVertical: 4 }, menuItem: { paddingHorizontal: 10, paddingVertical: 8 }, field: { width: 260 },
   button: { paddingHorizontal: 16, minHeight: 44, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
   draft: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center' }, tick: { color: '#FFF', fontWeight: '800' }, amount: { width: 110, textAlign: 'right', fontWeight: '800' },
