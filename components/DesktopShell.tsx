@@ -8,6 +8,7 @@ import { useTheme } from '@/hooks/useTheme'
 export const SIDEBAR_ITEMS: { id: TabType; label: string; icon: string }[] = [
   { id: 'saldos', label: 'Saldos', icon: 'wallet-outline' },
   { id: 'importar', label: 'Importar extrato', icon: 'image-outline' },
+  { id: 'receber', label: 'A receber', icon: 'people-outline' },
   { id: 'cartao', label: 'Cartões', icon: 'card-outline' },
   { id: 'totais', label: 'Totais', icon: 'bar-chart-outline' },
   { id: 'horizonte', label: 'Horizonte', icon: 'calendar-outline' },

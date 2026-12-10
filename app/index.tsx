@@ -19,6 +19,7 @@ import { MenuScreen } from '@/components/screens/MenuScreen'
 import { CartaoScreen, CardViewState } from '@/components/screens/CartaoScreen'
 import { ProjetosScreen } from '@/components/screens/ProjetosScreen'
 import { MetasScreen } from '@/components/screens/MetasScreen'
+import { ReceberScreen } from '@/components/screens/ReceberScreen'
 import { ImportarExtratoScreen } from '@/components/screens/ImportarExtratoScreen'
 import { HomeLayoutScreen } from '@/components/screens/HomeLayoutScreen'
 import { TotaisLayoutScreen } from '@/components/screens/TotaisLayoutScreen'
@@ -73,6 +74,7 @@ export default function HomePage() {
     switch (activeTab) {
       case 'saldos': return <SaldosScreen viewStateRef={saldosViewRef} onNavigate={navigateFromSaldos} />
       case 'importar': return <ImportarExtratoScreen />
+      case 'receber': return <ReceberScreen />
       case 'totais': return <TotaisScreen />
       case 'horizonte': return <HorizonteScreen />
       case 'contas': return <ContasScreen />

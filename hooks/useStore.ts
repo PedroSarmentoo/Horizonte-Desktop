@@ -676,6 +676,7 @@ export function useStore() {
       '@horizonte:ledger_journal',
       '@horizonte:restore_journal',
       '@horizonte:statement_import',
+      '@horizonte:receivables',
     ]);
     setTransactions(DEFAULT_TRANSACTIONS);
     setAccounts(DEFAULT_ACCOUNTS);

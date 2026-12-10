@@ -1,6 +1,6 @@
 // constants/types.ts
 
-export type TabType = 'saldos' | 'totais' | 'horizonte' | 'menu' | 'cartao' | 'contas' | 'projetos' | 'metas' | 'home_layout' | 'totais_layout' | 'importar'
+export type TabType = 'saldos' | 'totais' | 'horizonte' | 'menu' | 'cartao' | 'contas' | 'projetos' | 'metas' | 'home_layout' | 'totais_layout' | 'importar' | 'receber'
 
 export type TransactionType = 'receita' | 'despesa' | 'transferencia'
 

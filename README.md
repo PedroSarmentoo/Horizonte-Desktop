@@ -31,5 +31,8 @@ npx tsc --noEmit
 Estrutura nova: `server/` (armazenamento, extração via agy), `lib/serverStorage.ts` (adaptador do AsyncStorage), `lib/statementImport.ts` (lógica pura da importação), `components/DesktopShell.tsx` (menu lateral), `components/screens/ImportarExtratoScreen.tsx`.
 O servidor só escuta em `127.0.0.1`. Nunca use `--dangerously-skip-permissions` com o agy.
 
+## A receber
+Menu **A receber**: cobranças de pessoas que devem a você (rateios, compras divididas). **Receber** abate total ou parcialmente e, se você escolher uma conta, lança a receita ali; **Só abater** não cria lançamento. Cobranças com recebimento não podem ser removidas (a receita fica preservada).
+
 ## Importar a planilha antiga
 `scripts/importar-planilha.mjs` converte a planilha "Controle Financeiro" (arquivos `data/planilha-lancamentos.txt` e `data/planilha-config.json`, fora do git) em contas, cartões, lançamentos, parcelas futuras, fixos, categorias e catálogo. Com o servidor parado: `node scripts/importar-planilha.mjs` simula e confere; `--aplicar` grava em `data/horizonte.json` (recusa se já houver contas ou lançamentos).

@@ -2,6 +2,7 @@
 // Uso (com o servidor PARADO):
 //   node scripts/importar-planilha.mjs            -> simulação: só mostra o resumo e as conferências
 //   node scripts/importar-planilha.mjs --aplicar  -> grava em data/horizonte.json (faz backup antes)
+//   node scripts/importar-planilha.mjs --a-receber [--aplicar] -> só as cobranças de "Valores a Receber"
 // Entradas (ficam em data/, fora do git): planilha-lancamentos.txt e planilha-config.json.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,6 +15,24 @@ const config = JSON.parse(fs.readFileSync(path.join(dataDir, 'planilha-config.js
 const linhas = fs.readFileSync(path.join(dataDir, 'planilha-lancamentos.txt'), 'utf8').split(/\r?\n/).filter(Boolean);
 
 const avisos = [];
+
+// Só as cobranças da aba "Valores a Receber" (não mexe em contas nem lançamentos).
+if (process.argv.includes('--a-receber')) {
+  const arquivo = path.join(dataDir, 'horizonte.json');
+  const atual = fs.existsSync(arquivo) ? JSON.parse(fs.readFileSync(arquivo, 'utf8')) : {};
+  const existentes = atual['@horizonte:receivables'] ? JSON.parse(atual['@horizonte:receivables']) : [];
+  const lista = (config.aReceber || []).map((r, i) => ({ id: `plan-rec-${i + 1}`, person: r.pessoa, description: r.descricao, origin: r.origem, amount: r.valor, date: r.data, ...(r.obs ? { notes: r.obs } : {}), payments: [] }));
+  const total = lista.reduce((s, r) => s + Math.round(r.amount * 100), 0) / 100;
+  console.log(`${lista.length} cobranças, total R$ ${total.toFixed(2)} (planilha: 330,60).`);
+  if (!aplicar) { console.log('Simulação. Rode com --aplicar para gravar.'); process.exit(0); }
+  if (existentes.length) { console.error(`Recusado: já existem ${existentes.length} cobrança(s).`); process.exit(1); }
+  fs.mkdirSync(path.join(dataDir, 'backups'), { recursive: true });
+  fs.copyFileSync(arquivo, path.join(dataDir, 'backups', `pre-a-receber-${Date.now()}.json`));
+  const tmp = `${arquivo}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify({ ...atual, '@horizonte:receivables': JSON.stringify(lista) })); fs.renameSync(tmp, arquivo);
+  console.log('Gravado em data/horizonte.json.');
+  process.exit(0);
+}
 const slug = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const cents = v => Math.round(v * 100);
 const brl = s => { const n = Number(s.replace(/[^\d,]/g, '').replace(',', '.')); if (!Number.isFinite(n)) throw new Error(`Valor inválido: ${s}`); return n; };
