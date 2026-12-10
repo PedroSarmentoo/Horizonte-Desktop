@@ -1,0 +1,112 @@
+// components/DesktopShell.tsx — navegação lateral e área de conteúdo para uso no PC
+import React, { useEffect } from 'react'
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native'
+import { Ionicons } from '@expo/vector-icons'
+import { TabType } from '@/constants/types'
+import { useTheme } from '@/hooks/useTheme'
+
+export const SIDEBAR_ITEMS: { id: TabType; label: string; icon: string }[] = [
+  { id: 'saldos', label: 'Saldos', icon: 'wallet-outline' },
+  { id: 'importar', label: 'Importar extrato', icon: 'image-outline' },
+  { id: 'cartao', label: 'Cartões', icon: 'card-outline' },
+  { id: 'totais', label: 'Totais', icon: 'bar-chart-outline' },
+  { id: 'horizonte', label: 'Horizonte', icon: 'calendar-outline' },
+  { id: 'contas', label: 'Contas', icon: 'business-outline' },
+  { id: 'projetos', label: 'Projetos', icon: 'folder-outline' },
+  { id: 'metas', label: 'Metas', icon: 'flag-outline' },
+  { id: 'menu', label: 'Menu', icon: 'menu-outline' },
+]
+
+/** Telas que pertencem a um item do menu mas não aparecem nele. */
+const PARENT: Partial<Record<TabType, TabType>> = { home_layout: 'menu', totais_layout: 'menu' }
+
+export const CONTENT_MAX_WIDTH = 1200
+
+interface Props {
+  activeTab: TabType
+  onTabChange: (tab: TabType) => void
+  onAddClick: () => void
+  children: React.ReactNode
+}
+
+function isTyping(target: EventTarget | null) {
+  const el = target as HTMLElement | null
+  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
+}
+
+export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: Props) {
+  const { colors } = useTheme()
+  const selected = PARENT[activeTab] || activeTab
+
+  // Atalho: "N" abre um novo lançamento (ignorado enquanto digita em um campo).
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.addEventListener) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return
+      if (event.key === 'n' || event.key === 'N') { event.preventDefault(); onAddClick() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onAddClick])
+
+  return (
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <View style={[styles.sidebar, { backgroundColor: colors.card, borderRightColor: colors.border }]} accessibilityRole="tablist">
+        <View style={styles.brand}>
+          <View style={[styles.logo, { backgroundColor: colors.primary }]}><Text style={styles.logoText}>H</Text></View>
+          <Text style={[styles.brandName, { color: colors.foreground }]}>Horizonte</Text>
+        </View>
+        <TouchableOpacity
+          style={[styles.addButton, { backgroundColor: colors.primary }]}
+          onPress={onAddClick}
+          accessibilityRole="button"
+          accessibilityLabel="Novo lançamento"
+          activeOpacity={0.85}
+        >
+          <Ionicons name="add" size={20} color="#FFF" />
+          <Text style={styles.addText}>Novo lançamento</Text>
+          <Text style={styles.addHint}>N</Text>
+        </TouchableOpacity>
+        <ScrollView style={styles.items}>
+          {SIDEBAR_ITEMS.map(item => {
+            const active = selected === item.id
+            return (
+              <TouchableOpacity
+                key={item.id}
+                style={[styles.item, active && { backgroundColor: colors.primary + '22' }]}
+                onPress={() => onTabChange(item.id)}
+                accessibilityRole="tab"
+                accessibilityLabel={item.label}
+                accessibilityState={{ selected: active }}
+                activeOpacity={0.7}
+              >
+                <Ionicons name={item.icon as any} size={20} color={active ? colors.primary : colors.mutedForeground} />
+                <Text style={[styles.itemLabel, { color: active ? colors.primary : colors.foreground, fontWeight: active ? '700' : '500' }]}>{item.label}</Text>
+              </TouchableOpacity>
+            )
+          })}
+        </ScrollView>
+      </View>
+      <View style={styles.main}>
+        <View style={styles.page}>{children}</View>
+      </View>
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, flexDirection: 'row' },
+  sidebar: { width: 232, borderRightWidth: StyleSheet.hairlineWidth, paddingVertical: 20, paddingHorizontal: 14 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6, marginBottom: 20 },
+  logo: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  logoText: { color: '#FFF', fontWeight: '700', fontSize: 16 },
+  brandName: { fontSize: 18, fontWeight: '700' },
+  addButton: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 12, marginBottom: 16 },
+  addText: { color: '#FFF', fontWeight: '700', fontSize: 14, flex: 1 },
+  addHint: { color: '#FFF', opacity: 0.8, fontSize: 12, fontWeight: '700', borderWidth: 1, borderColor: '#FFFFFF88', borderRadius: 5, paddingHorizontal: 6, paddingVertical: 1 },
+  items: { flex: 1 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 10, marginBottom: 2 },
+  itemLabel: { fontSize: 14 },
+  main: { flex: 1, alignItems: 'center' },
+  page: { flex: 1, width: '100%', maxWidth: CONTENT_MAX_WIDTH },
+})

@@ -1,0 +1,46 @@
+{
+ "lancamentos": [
+  {
+   "descricao": "MP LANCHONETE Montes Claro BRA",
+   "valor": 19,
+   "tipo": "despesa",
+   "data": "18/11",
+   "categoria": "Supermercado"
+  },
+  {
+   "descricao": "CONTA VIVO SAO PAULO BRA",
+   "valor": 49,
+   "tipo": "despesa",
+   "data": "17/11",
+   "categoria": "Outros"
+  },
+  {
+   "descricao": "DL UberRides Sao Paulo BRA",
+   "valor": 17.96,
+   "tipo": "despesa",
+   "data": "16/11",
+   "categoria": "Transporte"
+  },
+  {
+   "descricao": "MP ABAFE Osasco BRA",
+   "valor": 44.42,
+   "tipo": "despesa",
+   "data": "16/11",
+   "categoria": "Outros"
+  },
+  {
+   "descricao": "MP LANCHONETE Montes Claro BRA",
+   "valor": 12.5,
+   "tipo": "despesa",
+   "data": "16/11",
+   "categoria": "Supermercado"
+  },
+  {
+   "descricao": "NETFLIX ENTRETENIMENTO Barueri BRA",
+   "valor": 86.8,
+   "tipo": "despesa",
+   "data": "16/11",
+   "categoria": "Pagamentos"
+  }
+ ]
+}

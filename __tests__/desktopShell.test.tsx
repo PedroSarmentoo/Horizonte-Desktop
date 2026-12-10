@@ -1,0 +1,49 @@
+import React from 'react';
+import { Text } from 'react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
+import { DesktopShell, SIDEBAR_ITEMS } from '../components/DesktopShell';
+
+jest.mock('../hooks/useTheme', () => ({ useTheme: () => ({ colors: require('../constants/theme').Colors.light }) }));
+jest.mock('@expo/vector-icons', () => ({ Ionicons: ({ name }: any) => require('react').createElement(require('react-native').Text, null, name) }));
+
+const setup = (activeTab: any = 'saldos') => {
+  const onTabChange = jest.fn(), onAddClick = jest.fn();
+  const ui = render(<DesktopShell activeTab={activeTab} onTabChange={onTabChange} onAddClick={onAddClick}><Text>conteúdo</Text></DesktopShell>);
+  return { ui, onTabChange, onAddClick };
+};
+
+it('mostra todos os itens do menu lateral e o conteúdo', () => {
+  const { ui } = setup();
+  for (const item of SIDEBAR_ITEMS) expect(ui.getByLabelText(item.label)).toBeTruthy();
+  expect(ui.getByText('conteúdo')).toBeTruthy();
+});
+
+it('troca de aba ao tocar em um item', () => {
+  const { ui, onTabChange } = setup();
+  fireEvent.press(ui.getByLabelText('Totais'));
+  expect(onTabChange).toHaveBeenCalledWith('totais');
+});
+
+it('marca o item ativo; telas de layout contam como Menu', () => {
+  const { ui } = setup('home_layout');
+  expect(ui.getByLabelText('Menu').props.accessibilityState.selected).toBe(true);
+  expect(ui.getByLabelText('Saldos').props.accessibilityState.selected).toBe(false);
+});
+
+it('botão e atalho N abrem novo lançamento; N é ignorado ao digitar em campo', () => {
+  let handler: ((e: any) => void) | undefined;
+  const w = window as any;
+  w.addEventListener = (type: string, fn: any) => { if (type === 'keydown') handler = fn; };
+  w.removeEventListener = jest.fn();
+  const { ui, onAddClick } = setup();
+  fireEvent.press(ui.getByLabelText('Novo lançamento'));
+  expect(onAddClick).toHaveBeenCalledTimes(1);
+  const key = (extra: object) => act(() => { handler!({ key: 'n', preventDefault: jest.fn(), ...extra }); });
+  key({ target: { tagName: 'DIV' } });
+  expect(onAddClick).toHaveBeenCalledTimes(2);
+  key({ target: { tagName: 'INPUT' } });
+  key({ target: { tagName: 'TEXTAREA' } });
+  key({ ctrlKey: true, target: { tagName: 'DIV' } });
+  expect(onAddClick).toHaveBeenCalledTimes(2);
+  delete w.addEventListener; delete w.removeEventListener;
+});
