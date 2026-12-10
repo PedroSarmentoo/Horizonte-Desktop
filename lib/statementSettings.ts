@@ -1,17 +1,28 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { CatalogEntry, sanitizeCatalog } from './statementImport';
 
 export const STATEMENT_IMPORT_KEY = '@horizonte:statement_import';
 
-/** Lembra a categoria escolhida para cada descrição de extrato. */
-export async function loadCategoryMemory(): Promise<Record<string, string>> {
+export interface StatementSettings { categoryMemory: Record<string, string>; catalog: CatalogEntry[] }
+
+export async function loadStatementSettings(): Promise<StatementSettings> {
   try {
     const raw = await AsyncStorage.getItem(STATEMENT_IMPORT_KEY);
-    const memory = raw ? JSON.parse(raw)?.categoryMemory : null;
-    if (!memory || typeof memory !== 'object' || Array.isArray(memory)) return {};
-    return Object.fromEntries(Object.entries(memory).filter(([, v]) => typeof v === 'string')) as Record<string, string>;
-  } catch { return {}; }
+    const data = raw ? JSON.parse(raw) : null;
+    const memory = data?.categoryMemory;
+    return {
+      categoryMemory: memory && typeof memory === 'object' && !Array.isArray(memory)
+        ? Object.fromEntries(Object.entries(memory).filter(([, v]) => typeof v === 'string')) as Record<string, string> : {},
+      catalog: sanitizeCatalog(data?.catalog),
+    };
+  } catch { return { categoryMemory: {}, catalog: [] }; }
 }
 
-export async function saveCategoryMemory(categoryMemory: Record<string, string>) {
-  await AsyncStorage.setItem(STATEMENT_IMPORT_KEY, JSON.stringify({ categoryMemory }));
+/** Grava só os campos informados, preservando os demais. */
+export async function saveStatementSettings(change: Partial<StatementSettings>) {
+  const current = await loadStatementSettings();
+  await AsyncStorage.setItem(STATEMENT_IMPORT_KEY, JSON.stringify({ ...current, ...change }));
 }
+
+export const loadCategoryMemory = async () => (await loadStatementSettings()).categoryMemory;
+export const saveCategoryMemory = (categoryMemory: Record<string, string>) => saveStatementSettings({ categoryMemory });

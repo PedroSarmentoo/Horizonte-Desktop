@@ -1,4 +1,4 @@
-import { buildDrafts, learnCategory, parseExtraction, reconcile, resolveDate, stableId, toDraft, DraftContext } from '../lib/statementImport';
+import { buildDrafts, findCatalogEntry, sanitizeCatalog, CatalogEntry, learnCategory, parseExtraction, reconcile, resolveDate, stableId, toDraft, DraftContext } from '../lib/statementImport';
 import { DEFAULT_TAGS } from '../constants/types';
 
 const fixture = (name: string) => require(`./fixtures/statement-${name}.json`);
@@ -125,5 +125,50 @@ describe('reconcile', () => {
   it('só conta as linhas marcadas', () => {
     const unchecked = drafts.map((d, i) => i === 8 ? { ...d, included: false } : d); // tira a despesa de 495
     expect(reconcile(unchecked, 1000, 1220)).toEqual({ ok: true, diff: 0 });
+  });
+});
+
+describe('catálogo de estabelecimentos', () => {
+  const entry = (patch: Partial<CatalogEntry> = {}): CatalogEntry => ({ id: 'c1', match: 'DL UberRides', description: 'Uber', category: 'Transporte', action: 'lancar', ...patch });
+  it('renomeia, categoriza e guarda o texto original', () => {
+    const d = toDraft(row({ descricao: 'DL UberRides Sao Paulo BRA', categoria: '' }), ctx({ catalog: [entry()] }), 0);
+    expect(d).toMatchObject({ description: 'Uber', category: 'Transporte', original: 'DL UberRides Sao Paulo BRA', included: true });
+  });
+  it('o id não muda com o catálogo (reimportação continua idempotente)', () => {
+    const r = row({ descricao: 'DL UberRides Sao Paulo BRA' });
+    expect(toDraft(r, ctx({ catalog: [entry()] }), 0).id).toBe(toDraft(r, ctx(), 0).id);
+  });
+  it('casa por palavras inteiras, sem acento/caixa, e vence a regra mais específica', () => {
+    const generic = entry({ id: 'g', match: 'mp', description: 'Genérico' }), specific = entry({ id: 's', match: 'MP LANCHONETE', description: 'Salgados' });
+    expect(findCatalogEntry([generic, specific], 'MP *LANCHONETE Montes Claro')?.id).toBe('s');
+    expect(findCatalogEntry([entry({ match: 'uber' })], 'SUBERBA LTDA')).toBeUndefined();
+    expect(findCatalogEntry([entry({ match: 'DELICIA DE ACAI' })], 'Delícia de Açaí Moc')).toBeTruthy();
+  });
+  it('ação ignorar desmarca a linha com aviso', () => {
+    const d = toDraft(row({ descricao: 'Rendimento FII' }), ctx({ catalog: [entry({ match: 'rendimento fii', action: 'ignorar' })] }), 0);
+    expect(d).toMatchObject({ included: false, note: 'Ignorado pelo catálogo.' });
+  });
+  it('valor diferente do habitual avisa, mas mantém marcada', () => {
+    const e = entry({ match: 'Allysson', description: 'Refrigerante', usualAmount: 8 });
+    expect(toDraft(row({ descricao: 'Allysson Steve', valor: 8 }), ctx({ catalog: [e] }), 0).note).toBeUndefined();
+    const d = toDraft(row({ descricao: 'Allysson Steve', valor: 25 }), ctx({ catalog: [e] }), 0);
+    expect(d.note).toMatch(/diferente do habitual \(8,00\)/);
+    expect(d.included).toBe(true);
+  });
+  it('a lembrança do usuário vence a categoria do catálogo; categoria vazia do catálogo cai na sugestão da IA', () => {
+    const memory = learnCategory({}, 'Uber', 'Lazer');
+    expect(toDraft(row({ descricao: 'DL UberRides' }), ctx({ catalog: [entry()], categoryMemory: memory }), 0).category).toBe('Lazer');
+    expect(toDraft(row({ descricao: 'DL UberRides', categoria: 'Alimentação' }), ctx({ catalog: [entry({ category: '' })] }), 0).category).toBe('Alimentação');
+  });
+  it('linha inválida continua desmarcada mesmo com catálogo', () => {
+    expect(toDraft(row({ descricao: 'DL UberRides', data: '31/02' }), ctx({ catalog: [entry()] }), 0).included).toBe(false);
+  });
+  it('sanitizeCatalog descarta lixo e limita tamanhos', () => {
+    const out = sanitizeCatalog([entry(), null, 5, { id: 1 }, { id: 'x', match: '   ' }, entry({ id: 'y', match: 'a'.repeat(200), usualAmount: -3, action: 'xx' as any })]);
+    expect(out.map(e => e.id)).toEqual(['c1', 'y']);
+    expect(out[1].match).toHaveLength(80);
+    expect(out[1]).toMatchObject({ action: 'lancar' });
+    expect(out[1].usualAmount).toBeUndefined();
+    expect(sanitizeCatalog('x')).toEqual([]);
   });
 });

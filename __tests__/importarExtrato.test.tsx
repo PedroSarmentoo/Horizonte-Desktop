@@ -30,12 +30,12 @@ beforeEach(() => {
   (global as any).window.addEventListener = (n: string, h: any) => { if (n === 'paste') pasteHandler = h; };
 });
 
-async function load(screen: ReturnType<typeof render>) {
+async function load(screen: ReturnType<typeof render>, waitFor_ = 'Padaria') {
   jest.useFakeTimers();
   await act(async () => { pasteHandler!({ preventDefault: jest.fn(), clipboardData: { files: [{ type: 'image/png' }] } }); });
   await act(async () => { await jest.advanceTimersByTimeAsync(2500); });
   jest.useRealTimers();
-  await waitFor(() => expect(screen.getByText('Padaria')).toBeTruthy());
+  await waitFor(() => expect(screen.getByText(waitFor_)).toBeTruthy());
 }
 
 it('colar um print envia à API com as categorias e mostra a revisão com tudo marcado, exceto a linha inválida', async () => {
@@ -61,7 +61,7 @@ it('Desmarcar todas zera a seleção; salvar grava só os marcados como crédito
     description: 'Padaria', amount: 34.5, type: 'despesa', accountId: 'card', tag: 'Alimentação', paid: false, paymentMethod: 'credito', recurrence: 'unica',
     notificationImportId: expect.stringMatching(/^stmt:/), notificationImportOverride: false,
   });
-  expect(JSON.parse(mockStorage['@horizonte:statement_import'])).toEqual({ categoryMemory: { padaria: 'Alimentação' } });
+  expect(JSON.parse(mockStorage['@horizonte:statement_import'])).toEqual({ categoryMemory: { padaria: 'Alimentação' }, catalog: [] });
   await waitFor(() => expect(screen.queryByText('Padaria')).toBeNull());
   expect(screen.getByText(/1 lançamento\(s\) importado/)).toBeTruthy();
 });
@@ -102,4 +102,47 @@ it('reenviar o mesmo print informa quais lançamentos já estavam importados', a
   await load(screen);
   await act(async () => { fireEvent.press(screen.getByLabelText('Importar 2 lançamento(s)')); });
   expect(screen.getByText(/0 lançamento\(s\) importado\(s\)\. 2 já estavam importados/)).toBeTruthy();
+});
+
+describe('catálogo na tela', () => {
+  it('lê o catálogo salvo e o aplica ao próximo print; linhas ignoradas vêm desmarcadas', async () => {
+    mockStorage['@horizonte:statement_import'] = JSON.stringify({ categoryMemory: {}, catalog: [
+      { id: 'a', match: 'Padaria', description: 'Pão', category: 'Mercado', action: 'lancar' },
+      { id: 'b', match: 'Salário', description: 'Salário', category: '', action: 'ignorar' }] });
+    const screen = render(<ImportarExtratoScreen />);
+    await load(screen, 'Pão');
+    expect(screen.getByText('Pão')).toBeTruthy();
+    expect(screen.getByText('Extrato: Padaria')).toBeTruthy();
+    expect(screen.getByLabelText('Incluir Salário').props.accessibilityState.checked).toBe(false);
+    expect(screen.getByText('Ignorado pelo catálogo.')).toBeTruthy();
+    expect(screen.getByLabelText('Categoria de Pão').props.value).toBe('Mercado');
+  });
+  it('Catalogar salva a regra, preservando a lembrança de categorias', async () => {
+    mockStorage['@horizonte:statement_import'] = JSON.stringify({ categoryMemory: { x: 'Lazer' }, catalog: [] });
+    const screen = render(<ImportarExtratoScreen />);
+    await load(screen);
+    await act(async () => { fireEvent.press(screen.getByLabelText('Catalogar Padaria')); });
+    const saved = JSON.parse(mockStorage['@horizonte:statement_import']);
+    expect(saved.categoryMemory).toEqual({ x: 'Lazer' });
+    expect(saved.catalog).toEqual([expect.objectContaining({ match: 'Padaria', description: 'Padaria', category: 'Alimentação', action: 'lancar' })]);
+    expect(screen.getByText(/"Padaria" salvo/)).toBeTruthy();
+  });
+  it('painel: adiciona e remove uma regra', async () => {
+    const screen = render(<ImportarExtratoScreen />);
+    fireEvent.press(screen.getByLabelText('Catálogo de estabelecimentos'));
+    fireEvent.changeText(screen.getByLabelText('Texto no extrato'), 'DL UberRides');
+    fireEvent.changeText(screen.getByLabelText('Descrição padrão'), 'Uber');
+    fireEvent.changeText(screen.getByLabelText('Valor habitual'), '17,90');
+    await act(async () => { fireEvent.press(screen.getByLabelText('Adicionar ao catálogo')); });
+    expect(JSON.parse(mockStorage['@horizonte:statement_import']).catalog[0]).toMatchObject({ match: 'DL UberRides', description: 'Uber', usualAmount: 17.9 });
+    await act(async () => { fireEvent.press(screen.getByLabelText('Remover DL UberRides do catálogo')); });
+    expect(JSON.parse(mockStorage['@horizonte:statement_import']).catalog).toEqual([]);
+  });
+  it('não adiciona regra sem texto do extrato', async () => {
+    const screen = render(<ImportarExtratoScreen />);
+    fireEvent.press(screen.getByLabelText('Catálogo de estabelecimentos'));
+    await act(async () => { fireEvent.press(screen.getByLabelText('Adicionar ao catálogo')); });
+    expect(screen.getByText('Informe o texto que aparece no extrato.')).toBeTruthy();
+    expect(mockStorage['@horizonte:statement_import']).toBeUndefined();
+  });
 });

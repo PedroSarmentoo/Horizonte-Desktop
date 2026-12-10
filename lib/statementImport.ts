@@ -6,10 +6,19 @@ export interface StatementRow { descricao: string; valor: number; tipo: Statemen
 export interface Draft {
   id: string; date: string | null; amount: number; type: StatementType; description: string;
   category: string; included: boolean; problem?: string;
+  /** Aviso não bloqueante (ex.: valor diferente do habitual, ignorado pelo catálogo). */
+  note?: string;
+  /** Descrição como veio do extrato, quando o catálogo a renomeou. */
+  original?: string;
+}
+/** Regra do usuário: o que aparece no extrato → como lançar. */
+export interface CatalogEntry {
+  id: string; match: string; description: string; category: string;
+  action: 'lancar' | 'ignorar'; usualAmount?: number;
 }
 export interface DraftContext {
   accountId: string; year: number; today: string;
-  categoryMemory: Record<string, string>; tags: string[];
+  categoryMemory: Record<string, string>; tags: string[]; catalog?: CatalogEntry[];
 }
 
 const DATE_FORMAT = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/;
@@ -74,19 +83,54 @@ export function resolveDate(text: string, year: number, today: string): { date: 
   return { date: result };
 }
 
+/** Entrada do catálogo cujo texto aparece na descrição (palavras inteiras); vence a mais específica (maior). */
+export function findCatalogEntry(catalog: CatalogEntry[] | undefined, description: string) {
+  const text = ` ${normalizeText(description)} `;
+  let best: CatalogEntry | undefined;
+  for (const entry of catalog || []) {
+    const match = normalizeText(entry.match);
+    if (match && text.includes(` ${match} `) && (!best || match.length > normalizeText(best.match).length)) best = entry;
+  }
+  return best;
+}
+
+/** Limpa o que vem do armazenamento: descarta entradas malformadas e limita tamanhos. */
+export function sanitizeCatalog(value: unknown): CatalogEntry[] {
+  if (!Array.isArray(value)) return [];
+  const out: CatalogEntry[] = [];
+  for (const raw of value.slice(0, 500)) {
+    const e = raw as Partial<CatalogEntry> | null;
+    if (!e || typeof e !== 'object' || typeof e.id !== 'string' || typeof e.match !== 'string' || !normalizeText(e.match)) continue;
+    out.push({
+      id: e.id, match: e.match.trim().slice(0, 80), description: typeof e.description === 'string' ? e.description.trim().slice(0, 80) : '',
+      category: typeof e.category === 'string' ? e.category.trim().slice(0, 40) : '', action: e.action === 'ignorar' ? 'ignorar' : 'lancar',
+      ...(typeof e.usualAmount === 'number' && e.usualAmount > 0 && Number.isFinite(e.usualAmount) ? { usualAmount: Math.round(e.usualAmount * 100) / 100 } : {}),
+    });
+  }
+  return out;
+}
+
 export function toDraft(row: StatementRow, ctx: DraftContext, occurrence: number): Draft {
   const description = row.descricao.replace(/\s+/g, ' ').trim();
   const { date, problem: dateProblem } = resolveDate(row.data, ctx.year, ctx.today);
   const validAmount = Number.isFinite(row.valor) && row.valor > 0;
   const amount = validAmount ? Math.round(row.valor * 100) / 100 : 0;
   const problem = dateProblem || (!validAmount || amount <= 0 ? `Valor ${row.valor} inválido.` : undefined);
-  const remembered = ctx.categoryMemory[normalizeText(description)];
+  const entry = findCatalogEntry(ctx.catalog, description);
+  const finalDescription = entry?.description || description;
+  const remembered = ctx.categoryMemory[normalizeText(finalDescription)];
   const suggested = ctx.tags.find(tag => normalizeText(tag) === normalizeText(row.categoria));
+  const ignored = entry?.action === 'ignorar';
+  const unusual = !!entry?.usualAmount && amount > 0 && Math.round(amount * 100) !== Math.round(entry.usualAmount * 100);
+  const note = ignored ? 'Ignorado pelo catálogo.' : unusual ? `Valor diferente do habitual (${entry!.usualAmount!.toFixed(2).replace('.', ',')}).` : undefined;
   return {
+    // O id usa a descrição do extrato: editar o catálogo não muda ids já importados.
     id: stableId(ctx.accountId, date || 'invalida', Math.round(amount * 100), row.tipo, description, occurrence),
-    date, amount, type: row.tipo, description,
-    category: remembered ?? suggested ?? '',
-    included: !problem,
+    date, amount, type: row.tipo, description: finalDescription,
+    category: remembered ?? (entry?.category || suggested) ?? '',
+    included: !problem && !ignored,
+    ...(finalDescription !== description ? { original: description } : {}),
+    ...(note ? { note } : {}),
     ...(problem ? { problem } : {}),
   };
 }

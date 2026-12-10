@@ -5,8 +5,8 @@ import { useStoreContext } from '@/context/StoreContext';
 import { formatCurrency } from '@/lib/utils';
 import { financialDate } from '@/lib/financialDate';
 import { PossiblePurchaseDuplicateError } from '@/lib/duplicates';
-import { buildDrafts, Draft, learnCategory, parseExtraction } from '@/lib/statementImport';
-import { loadCategoryMemory, saveCategoryMemory } from '@/lib/statementSettings';
+import { buildDrafts, CatalogEntry, Draft, learnCategory, normalizeText, parseExtraction } from '@/lib/statementImport';
+import { loadStatementSettings, saveCategoryMemory, saveStatementSettings } from '@/lib/statementSettings';
 
 type Phase = 'idle' | 'reading' | 'review' | 'saving';
 const ACCEPTED = ['image/png', 'image/jpeg', 'image/webp'];
@@ -31,12 +31,18 @@ export function ImportarExtratoScreen() {
   const [duplicates, setDuplicates] = useState<Set<string>>(new Set());
   const [override, setOverride] = useState<Set<string>>(new Set());
   const memory = useRef<Record<string, string>>({});
+  const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
+  const catalogRef = useRef<CatalogEntry[]>([]);
+  const catalogTouched = useRef(false);
+  const settingsLoaded = useRef<Promise<void>>(Promise.resolve());
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [form, setForm] = useState({ match: '', description: '', category: '', usual: '', action: 'lancar' as CatalogEntry['action'] });
   const cancelled = useRef(false);
   const tagLabels = useMemo(() => tags.map(tag => tag.label), [tags]);
   const account = accounts.find(a => a.id === accountId);
   const card = account?.type === 'cartao_credito';
 
-  useEffect(() => { cancelled.current = false; void loadCategoryMemory().then(m => { memory.current = m; }); return () => { cancelled.current = true; }; }, []);
+  useEffect(() => { cancelled.current = false; settingsLoaded.current = loadStatementSettings().then(v => { memory.current = v.categoryMemory; if (!catalogTouched.current) { catalogRef.current = v.catalog; setCatalog(v.catalog); } }); return () => { cancelled.current = true; }; }, []);
   useEffect(() => { if (!accounts.some(a => a.id === accountId)) setAccountId(accounts[0]?.id || ''); }, [accounts, accountId]);
 
   const readImage = useCallback(async (file: Blob) => {
@@ -46,6 +52,7 @@ export function ImportarExtratoScreen() {
     if (!Number.isInteger(numericYear) || numericYear < 2000 || numericYear > 2100) { setMessage('Informe um ano válido.'); return; }
     setPhase('reading'); setMessage('Lendo o print… costuma levar de 20 a 90 segundos.');
     try {
+      await settingsLoaded.current;
       const image = await toBase64(file);
       const start = await fetch('/api/extract', { method: 'POST', body: JSON.stringify({ image, mime: file.type, categories: tagLabels }) });
       const started = await start.json();
@@ -57,7 +64,7 @@ export function ImportarExtratoScreen() {
         if (job.status === 'error') throw new Error(job.error);
         if (job.status === 'done') {
           const rows = parseExtraction(job.result);
-          const next = buildDrafts(rows, { accountId: account.id, year: numericYear, today, categoryMemory: memory.current, tags: tagLabels });
+          const next = buildDrafts(rows, { accountId: account.id, year: numericYear, today, categoryMemory: memory.current, tags: tagLabels, catalog: catalogRef.current });
           setDrafts(next); setDuplicates(new Set()); setOverride(new Set());
           setPhase('review'); setMessage(rows.length ? '' : 'Nenhum lançamento encontrado no print.');
           return;
@@ -83,6 +90,21 @@ export function ImportarExtratoScreen() {
     return () => window.removeEventListener('paste', onPaste);
   }, [phase, readImage]);
 
+  const persistCatalog = async (next: CatalogEntry[], info: string) => {
+    catalogTouched.current = true; setCatalog(next); catalogRef.current = next;
+    try { await saveStatementSettings({ catalog: next }); setMessage(info); } catch { setMessage('Não foi possível salvar o catálogo.'); }
+  };
+  const upsert = (entry: Omit<CatalogEntry, 'id'>) => {
+    const key = normalizeText(entry.match);
+    const others = catalog.filter(e => normalizeText(e.match) !== key);
+    return persistCatalog([...others, { ...entry, id: `cat-${Date.now().toString(36)}-${others.length}` }], `Catálogo: "${entry.match}" salvo. Vale nos próximos prints.`);
+  };
+  const addFromForm = () => {
+    if (!normalizeText(form.match)) { setMessage('Informe o texto que aparece no extrato.'); return; }
+    const usual = Number(form.usual.replace(/\./g, '').replace(',', '.'));
+    void upsert({ match: form.match.trim(), description: form.description.trim(), category: form.category.trim(), action: form.action, ...(form.usual.trim() && usual > 0 ? { usualAmount: usual } : {}) });
+    setForm({ match: '', description: '', category: '', usual: '', action: 'lancar' });
+  };
   const patch = (id: string, change: Partial<Draft>) => setDrafts(list => list.map(d => d.id === id ? { ...d, ...change } : d));
   const selected = drafts.filter(d => d.included && d.date);
   const income = selected.filter(d => d.type === 'receita').reduce((s, d) => s + d.amount, 0);
@@ -140,6 +162,30 @@ export function ImportarExtratoScreen() {
       <View style={styles.row}>{button('Escolher imagem', pick, true, !account)}<Text style={[styles.note, muted, { alignSelf: 'center' }]}>ou cole um print com Ctrl+V</Text></View>
     </View>}
 
+    <View style={[styles.card, surface]}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Catálogo de estabelecimentos" accessibilityState={{ expanded: catalogOpen }} onPress={() => setCatalogOpen(v => !v)}>
+        <Text style={[styles.label, text]}>{catalogOpen ? '▾' : '▸'} Catálogo de estabelecimentos ({catalog.length})</Text>
+      </TouchableOpacity>
+      {catalogOpen && <>
+        <Text style={[styles.note, muted]}>Quando o texto do extrato contém o que você cadastrar, a descrição e a categoria são preenchidas, e "Ignorar" desmarca a linha (rendimentos, aplicações automáticas). O valor habitual avisa quando a cobrança vier diferente.</Text>
+        <View style={styles.row}>
+          <TextInput accessibilityLabel="Texto no extrato" placeholder="Texto no extrato (ex.: DL UberRides)" placeholderTextColor={colors.mutedForeground} value={form.match} onChangeText={match => setForm(f => ({ ...f, match }))} style={[styles.input, styles.field, surface, text]} />
+          <TextInput accessibilityLabel="Descrição padrão" placeholder="Descrição padrão (ex.: Uber)" placeholderTextColor={colors.mutedForeground} value={form.description} onChangeText={description => setForm(f => ({ ...f, description }))} style={[styles.input, styles.field, surface, text]} />
+          <TextInput accessibilityLabel="Categoria do catálogo" placeholder="Categoria" placeholderTextColor={colors.mutedForeground} value={form.category} onChangeText={category => setForm(f => ({ ...f, category }))} style={[styles.input, styles.category, surface, text]} />
+          <TextInput accessibilityLabel="Valor habitual" placeholder="Valor habitual" placeholderTextColor={colors.mutedForeground} value={form.usual} onChangeText={usual => setForm(f => ({ ...f, usual }))} style={[styles.input, styles.category, surface, text]} />
+          {button(form.action === 'ignorar' ? 'Ação: Ignorar' : 'Ação: Lançar', () => setForm(f => ({ ...f, action: f.action === 'lancar' ? 'ignorar' : 'lancar' })))}
+          {button('Adicionar ao catálogo', addFromForm, true)}
+        </View>
+        {catalog.map(e => <View key={e.id} style={[styles.draft, { borderColor: colors.border }]}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={1} style={[styles.label, text]}>{e.match} → {e.action === 'ignorar' ? 'ignorar' : (e.description || '(mantém)')}</Text>
+            <Text style={[styles.note, muted]}>{e.category || 'sem categoria'}{e.usualAmount ? ` · habitual ${formatCurrency(e.usualAmount)}` : ''}</Text>
+          </View>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Remover ${e.match} do catálogo`} onPress={() => void persistCatalog(catalog.filter(x => x.id !== e.id), `Catálogo: "${e.match}" removido.`)}><Text style={{ color: colors.destructive, fontWeight: '700' }}>Remover</Text></TouchableOpacity>
+        </View>)}
+      </>}
+    </View>
+
     {phase === 'reading' && <View style={[styles.card, surface, { alignItems: 'center' }]}><ActivityIndicator color={colors.primary} /></View>}
     {!!message && <Text accessibilityRole="alert" style={[styles.note, text]}>{message}</Text>}
 
@@ -157,11 +203,14 @@ export function ImportarExtratoScreen() {
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={[styles.label, text]}>{d.description}</Text>
           <Text style={[styles.note, muted]}>{d.date ? d.date.split('-').reverse().join('/') : 'sem data'} · {d.type === 'receita' ? 'Receita' : 'Despesa'}</Text>
+          {!!d.original && <Text style={[styles.note, muted]}>Extrato: {d.original}</Text>}
+          {!!d.note && <Text style={[styles.note, { color: colors.destructive }]}>{d.note}</Text>}
           {!!d.problem && <Text style={[styles.note, { color: colors.destructive }]}>{d.problem}</Text>}
           {duplicates.has(d.id) && <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: override.has(d.id) }} accessibilityLabel={`Importar mesmo assim ${d.description}`}
             onPress={() => setOverride(s => { const n = new Set(s); n.has(d.id) ? n.delete(d.id) : n.add(d.id); return n; })}>
             <Text style={{ color: colors.destructive }}>{override.has(d.id) ? '☑' : '☐'} Possível duplicata — Importar mesmo assim</Text></TouchableOpacity>}
         </View>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Catalogar ${d.description}`} disabled={phase === 'saving'} onPress={() => void upsert({ match: d.original || d.description, description: d.description, category: d.category, action: 'lancar' })}><Text style={{ color: colors.primary, fontWeight: '700' }}>Catalogar</Text></TouchableOpacity>
         <TextInput accessibilityLabel={`Categoria de ${d.description}`} value={d.category} onChangeText={category => patch(d.id, { category })} placeholder="Categoria" placeholderTextColor={colors.mutedForeground} style={[styles.input, styles.category, surface, text]} />
         <Text style={[styles.amount, { color: d.type === 'receita' ? colors.success : colors.foreground }]}>{d.type === 'receita' ? '+' : '−'}{formatCurrency(d.amount)}</Text>
       </View>)}
@@ -174,7 +223,7 @@ export function ImportarExtratoScreen() {
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 32, gap: 12 }, title: { fontSize: 22, fontWeight: '800' }, note: { fontSize: 13, lineHeight: 19 },
   card: { padding: 16, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, gap: 12 }, label: { fontSize: 14, fontWeight: '700' }, row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10, borderWidth: 1 }, input: { padding: 10, borderRadius: 10, borderWidth: 1, fontSize: 14 }, category: { width: 150 },
+  chip: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10, borderWidth: 1 }, input: { padding: 10, borderRadius: 10, borderWidth: 1, fontSize: 14 }, category: { width: 150 }, field: { width: 260 },
   button: { paddingHorizontal: 16, minHeight: 44, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', justifyContent: 'center' },
   draft: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, alignItems: 'center', justifyContent: 'center' }, tick: { color: '#FFF', fontWeight: '800' }, amount: { width: 110, textAlign: 'right', fontWeight: '800' },
