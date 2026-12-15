@@ -1,9 +1,8 @@
-import { findPotentialPurchaseDuplicate, PossiblePurchaseDuplicateError } from '@/lib/duplicates';
 // hooks/useStore.ts
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Transaction, Account, Tag, DEFAULT_TAGS, Project, Goal, NotificationPreferences, UserSettings } from '@/constants/types';
-import * as NotificationService from '../services/notificationService';
+import { Transaction, Account, Tag, DEFAULT_TAGS, Project, Goal, UserSettings } from '@/constants/types';
+import { cancelLegacyReminders } from '../services/notificationService';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { addMonths, addYears, addWeeks, addDays, setDate } from 'date-fns';
 import { getInvoiceTotal } from '@/lib/utils';
@@ -26,7 +25,6 @@ const STORAGE_KEYS = {
   TAGS: '@horizonte:tags',
   ONBOARDING: '@horizonte:onboarding',
   PROJECTS: '@horizonte:projects',
-  NOTIFICATION_PREFS: '@horizonte:notification_prefs',
   GOALS: '@horizonte:goals',
   HOME_LAYOUT: '@horizonte:home_layout',
   TOTAIS_LAYOUT: '@horizonte:totais_layout',
@@ -40,15 +38,6 @@ const DEFAULT_USER_SETTINGS: UserSettings = {
 
 const DEFAULT_ACCOUNTS: Account[] = [];
 const DEFAULT_TRANSACTIONS: Transaction[] = [];
-const DEFAULT_NOTIFICATION_PREFS: NotificationPreferences = {
-  dailyReminders: false,
-  dailyReminderTime: { hour: 20, minute: 0 },
-  expenseReminders: false,
-  expenseReminderTime: { hour: 9, minute: 0 },
-  creditCardAlerts: false,
-  creditCardAlertTime: { hour: 8, minute: 0 }
-};
-
 export function useStore() {
   const cardWriteLock = useRef(false);
   const [transactions, setTransactionsState] = useState<Transaction[]>([]);
@@ -59,7 +48,6 @@ export function useStore() {
   const [monthlyBudgets, setMonthlyBudgets] = useState<Record<string, number>>({});
   const [showPending, setShowPendingState] = useState<boolean>(true);
   const [hasSeenOnboarding, setHasSeenOnboarding] = useState<boolean>(false);
-  const [notificationPreferences, setNotificationPreferences] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFS);
   const [homeLayout, setHomeLayout] = useState<any[]>([
     { id: 'balance', visible: true },
     { id: 'accounts', visible: true },
@@ -143,11 +131,6 @@ export function useStore() {
     setTags(data);
   }, []);
 
-  const saveNotificationPreferences = useCallback(async (data: NotificationPreferences) => {
-    await AsyncStorage.setItem(STORAGE_KEYS.NOTIFICATION_PREFS, JSON.stringify(data));
-    setNotificationPreferences(data);
-  }, []);
-
   const saveMonthlyBudget = useCallback(
     async (year: number, month: number, value: number) => {
       const key = `${year}-${String(month).padStart(2, '0')}`;
@@ -161,53 +144,6 @@ export function useStore() {
     },
     [monthlyBudgets],
   );
-
-  const toggleNotificationPreference = useCallback(async (key: keyof NotificationPreferences, value: boolean) => {
-    const updated = { ...notificationPreferences, [key]: value };
-
-    if (key === 'dailyReminders') {
-      if (value) await NotificationService.scheduleDailyReminder(updated.dailyReminderTime.hour, updated.dailyReminderTime.minute);
-      else await NotificationService.cancelDailyReminder();
-    } else if (key === 'expenseReminders') {
-      if (value) await NotificationService.scheduleExpenseReminder(updated.expenseReminderTime.hour, updated.expenseReminderTime.minute);
-      else await NotificationService.cancelExpenseReminder();
-    } else if (key === 'creditCardAlerts') {
-      if (value) await NotificationService.scheduleCreditCardAlert(updated.creditCardAlertTime.hour, updated.creditCardAlertTime.minute);
-      else await NotificationService.cancelCreditCardAlert();
-    }
-
-    await saveNotificationPreferences(updated);
-  }, [notificationPreferences, saveNotificationPreferences]);
-
-  const updateNotificationTime = useCallback(async (key: 'dailyReminderTime' | 'expenseReminderTime' | 'creditCardAlertTime', hour: number, minute: number) => {
-    const updated = { ...notificationPreferences, [key]: { hour, minute } };
-
-    if (key === 'dailyReminderTime' && updated.dailyReminders) {
-      await NotificationService.scheduleDailyReminder(hour, minute);
-    } else if (key === 'expenseReminderTime' && updated.expenseReminders) {
-      await NotificationService.scheduleExpenseReminder(hour, minute);
-    } else if (key === 'creditCardAlertTime' && updated.creditCardAlerts) {
-      await NotificationService.scheduleCreditCardAlert(hour, minute);
-    }
-
-    await saveNotificationPreferences(updated);
-  }, [notificationPreferences, saveNotificationPreferences]);
-
-  const scheduleEnabledNotifications = useCallback(async (preferences: NotificationPreferences) => {
-    if (!(await NotificationService.hasNotificationPermission())) return;
-
-    await Promise.all([
-      preferences.dailyReminders
-        ? NotificationService.scheduleDailyReminder(preferences.dailyReminderTime.hour, preferences.dailyReminderTime.minute)
-        : NotificationService.cancelDailyReminder(),
-      preferences.expenseReminders
-        ? NotificationService.scheduleExpenseReminder(preferences.expenseReminderTime.hour, preferences.expenseReminderTime.minute)
-        : NotificationService.cancelExpenseReminder(),
-      preferences.creditCardAlerts
-        ? NotificationService.scheduleCreditCardAlert(preferences.creditCardAlertTime.hour, preferences.creditCardAlertTime.minute)
-        : NotificationService.cancelCreditCardAlert(),
-    ]);
-  }, []);
 
   const enqueueProjectWrite = useCallback(<T,>(operation: () => Promise<T>) => {
     const write = projectWriteQueue.current.then(operation);
@@ -555,7 +491,6 @@ export function useStore() {
         tagsRaw,
         onboardingRaw,
         projectsRaw,
-        notifPrefsRaw,
         goalsRaw,
         homeLayoutRaw,
         totaisLayoutRaw,
@@ -568,7 +503,6 @@ export function useStore() {
           STORAGE_KEYS.TAGS,
           STORAGE_KEYS.ONBOARDING,
           STORAGE_KEYS.PROJECTS,
-          STORAGE_KEYS.NOTIFICATION_PREFS,
           STORAGE_KEYS.GOALS,
           STORAGE_KEYS.HOME_LAYOUT,
           STORAGE_KEYS.TOTAIS_LAYOUT,
@@ -593,11 +527,8 @@ export function useStore() {
         setShowPendingState(JSON.parse(showPendingRaw[1]));
       }
 
-      if (notifPrefsRaw[1] !== null) {
-        const prefs = JSON.parse(notifPrefsRaw[1]);
-        setNotificationPreferences(prefs);
-        await scheduleEnabledNotifications(prefs);
-      }
+      // Remove lembretes locais agendados por versões anteriores.
+      await cancelLegacyReminders().catch(() => undefined);
 
       if (homeLayoutRaw[1] !== null) {
         setHomeLayout(JSON.parse(homeLayoutRaw[1]));
@@ -620,7 +551,7 @@ export function useStore() {
     } finally {
       setLoading(false);
     }
-  }, [scheduleEnabledNotifications, syncBalances]);
+  }, [syncBalances]);
 
   useEffect(() => {
     loadData();
@@ -636,28 +567,16 @@ export function useStore() {
     setMonthlyBudgets(data.monthlyBudgets);
     setShowPendingState(data.showPending);
     setHasSeenOnboarding(data.hasSeenOnboarding);
-    setNotificationPreferences(data.notificationPreferences);
     setHomeLayout(data.homeLayout);
     setTotaisLayout(data.totaisLayout);
     setUserSettings(data.userSettings);
-    const prefs = data.notificationPreferences;
-    // Identificadores de notificações pertencem ao dispositivo, não ao backup.
-    try {
-      await scheduleEnabledNotifications(prefs);
-    } catch (error) {
-      console.warn('Dados restaurados, mas não foi possível atualizar os lembretes.', error);
-    }
     return data;
-  }, [scheduleEnabledNotifications]);
+  }, []);
 
   const clearAllData = useCallback(async () => {
     await Promise.all([projectWriteQueue.current, goalWriteQueue.current, tagWriteQueue.current]);
     return enqueueFinancialWrite(async () => {
-    await Promise.all([
-      NotificationService.cancelDailyReminder(),
-      NotificationService.cancelExpenseReminder(),
-      NotificationService.cancelCreditCardAlert(),
-    ]);
+    await cancelLegacyReminders().catch(() => undefined);
     await AsyncStorage.multiRemove([
       STORAGE_KEYS.TRANSACTIONS,
       STORAGE_KEYS.ACCOUNTS,
@@ -666,7 +585,6 @@ export function useStore() {
       STORAGE_KEYS.TAGS,
       STORAGE_KEYS.ONBOARDING,
       STORAGE_KEYS.PROJECTS,
-      STORAGE_KEYS.NOTIFICATION_PREFS,
       STORAGE_KEYS.GOALS,
       STORAGE_KEYS.HOME_LAYOUT,
       STORAGE_KEYS.TOTAIS_LAYOUT,
@@ -686,7 +604,6 @@ export function useStore() {
     setMonthlyBudgets({});
     setShowPendingState(true);
     setHasSeenOnboarding(false);
-    setNotificationPreferences(DEFAULT_NOTIFICATION_PREFS);
     setHomeLayout([
       { id: 'balance', visible: true },
       { id: 'accounts', visible: true },
@@ -732,14 +649,9 @@ export function useStore() {
 
   const addTransaction = useCallback(
     (input: any) => enqueueFinancialWrite(async () => {
-      const { notificationImportOverride, ...tx } = input;
+      const tx = input;
       const accounts = accountsRef.current;
       const transactions = transactionsRef.current;
-      if (tx.notificationImportId) {
-        const imported = transactions.find(item => item.notificationImportId === tx.notificationImportId);
-        if (imported) return imported;
-        if (!notificationImportOverride && findPotentialPurchaseDuplicate(transactions, tx)) throw new PossiblePurchaseDuplicateError();
-      }
       const newTransactions: Transaction[] = [];
       const targetAccount = accounts.find((a) => a.id === tx.accountId);
       const isCreditCard = targetAccount?.type === 'cartao_credito';
@@ -876,7 +788,7 @@ export function useStore() {
       return newTransactions[0];
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [enqueueFinancialWrite, transactions, accounts, saveTransactions, syncBalances, notificationPreferences],
+    [enqueueFinancialWrite, transactions, accounts, saveTransactions, syncBalances],
   );
 
   const deleteTransaction = useCallback(
@@ -1038,8 +950,6 @@ export function useStore() {
           // Preservar metadados de família
           groupId: oldTx.groupId,
           groupIndex: oldTx.groupIndex,
-          notificationId: (oldTx as any).notificationId,
-          notifyRecurrence: oldTx.notifyRecurrence,
           // Para cartão de crédito, preservar o status paid original
           paid: isCreditCard ? oldTx.paid : updatedTx.paid,
         };
@@ -1162,9 +1072,6 @@ export function useStore() {
     financialIndex,
     today,
     restoreBackup,
-    notificationPreferences,
-    toggleNotificationPreference,
-    updateNotificationTime,
     transactions,
     accounts,
     projects,

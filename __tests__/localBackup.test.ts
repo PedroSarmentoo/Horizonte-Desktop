@@ -6,11 +6,7 @@ import { dayKey } from '../lib/financialDate';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import { useStore } from '../hooks/useStore';
 import { prepareCardPayment } from '../lib/cardPayment';
-jest.mock('../services/notificationService', () => ({
-  scheduleDailyReminder: jest.fn(), scheduleExpenseReminder: jest.fn(), scheduleCreditCardAlert: jest.fn(),
-  cancelDailyReminder: jest.fn(), cancelExpenseReminder: jest.fn(), cancelCreditCardAlert: jest.fn(),
-  hasNotificationPermission: jest.fn(async () => false),
-}));
+jest.mock('../services/notificationService', () => ({ cancelLegacyReminders: jest.fn(async () => undefined) }));
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 const file = process.env.HORIZONTE_TEST_BACKUP;
 const localTest = file ? describe : describe.skip;

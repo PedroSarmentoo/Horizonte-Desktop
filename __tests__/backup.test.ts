@@ -11,7 +11,6 @@ const data = {
   tags: [], monthlyBudgets: { '2026-10': 500 }, showPending: false, hasSeenOnboarding: true,
   projects: [{ id: 'p1', name: 'Viagem', targetBudget: 5000, color: '#000' }],
   goals: [{ id: 'g1', name: 'Reserva', targetAmount: 1000, monthlyContribution: 100, savedAmount: 0, color: '#000', icon: 'flag' }],
-  notificationPreferences: { dailyReminders: false, dailyReminderTime: { hour: 20, minute: 0 }, expenseReminders: false, expenseReminderTime: { hour: 9, minute: 0 }, creditCardAlerts: false, creditCardAlertTime: { hour: 8, minute: 0 } },
   homeLayout: [{ id: 'balance', visible: true }], totaisLayout: [{ id: 'stats', visible: false }],
   userSettings: { dailyAllowance: 100, safetyMargin: 200 }, themeMode: 'dark', primaryColor: '#FF7043',
 };
@@ -40,7 +39,6 @@ it.each([
   ['conta inexistente', { transactions: [{ ...data.transactions[0], accountId: 'missing' }] }],
   ['projeto inexistente', { projects: [] }],
   ['meta inexistente', { goals: [] }],
-  ['horário inválido', { notificationPreferences: { ...data.notificationPreferences, dailyReminderTime: { hour: 25, minute: 0 } } }],
 ])('rejeita %s sem alterar os dados atuais', async (_, changes) => {
   await restoreBackup(buildBackup(data));
   await expect(restoreBackup({ version: '2.0', data: { ...data, ...changes } })).rejects.toThrow('Backup inválido');

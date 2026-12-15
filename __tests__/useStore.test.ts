@@ -10,36 +10,19 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 
 // Mock do NotificationService (já que é usado no useStore)
-jest.mock('../services/notificationService', () => ({
-  scheduleDailyReminder: jest.fn(), scheduleExpenseReminder: jest.fn(),
-  scheduleCreditCardAlert: jest.fn(), cancelDailyReminder: jest.fn(),
-  cancelExpenseReminder: jest.fn(), cancelCreditCardAlert: jest.fn(),
-  hasNotificationPermission: jest.fn(async () => false),
-}));
+jest.mock('../services/notificationService', () => ({ cancelLegacyReminders: jest.fn(async () => undefined) }));
 
 beforeEach(async () => { jest.clearAllMocks(); await AsyncStorage.clear(); });
 
 describe('useStore hook', () => {
-  it('começa com lembretes desligados até a pessoa ativá-los', async () => {
+  it('remove lembretes antigos agendados ao carregar e ao apagar os dados', async () => {
     const { result } = renderHook(() => useStore());
     await waitFor(() => expect(result.current.loading).toBe(false));
-
-    expect(result.current.notificationPreferences).toEqual(expect.objectContaining({
-      dailyReminders: false,
-      expenseReminders: false,
-      creditCardAlerts: false,
-    }));
-  });
-
-  it('cancela todos os lembretes antes de apagar os dados', async () => {
-    const { result } = renderHook(() => useStore());
-    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(NotificationService.cancelLegacyReminders).toHaveBeenCalledTimes(1);
 
     await act(async () => { await result.current.clearAllData(); });
 
-    expect(NotificationService.cancelDailyReminder).toHaveBeenCalled();
-    expect(NotificationService.cancelExpenseReminder).toHaveBeenCalled();
-    expect(NotificationService.cancelCreditCardAlert).toHaveBeenCalled();
+    expect(NotificationService.cancelLegacyReminders).toHaveBeenCalledTimes(2);
   });
 
   it('protege lançamentos vinculados ao excluir ou trocar o tipo de uma conta', async () => {

@@ -28,14 +28,13 @@ export interface Account {
   id: string
   name: string
   balance: number // For checking: available money. For credit cards: current invoice total (usually negative or tracked as owed).
-  type: 'corrente' | 'poupanca' | 'investimento' | 'carteira' | 'cartao_credito' // 👉 Added 'cartao_credito'
+  type: 'corrente' | 'poupanca' | 'investimento' | 'carteira' | 'vale_alimentacao' | 'vale_refeicao' | 'cartao_credito' // 👉 Added 'cartao_credito'
   creditLimit?: number; // Limite total do cartão de crédito
   color: string
   icon: string
   // Optional specific properties for credit cards
   closingDay?: number;
   dueDay?: number;
-  notificationId?: string;
 }
 
 export interface Transaction {
@@ -69,11 +68,8 @@ export interface Transaction {
   isAdjustment?: boolean;
   /** Lançamento calculado apenas para uma projeção, nunca persistido. */
   isVirtual?: boolean;
-  notificationId?: string;
-  notificationImportId?: string;
   projectId?: string; // 👉 Novo: ID do projeto vinculado
   goalIds?: string[]; // 👉 ID(s) das metas vinculadas
-  notifyRecurrence?: boolean; // 👉 Novo: Preferência individual de notificação para a recorrência
 }
 
 export type HomeSectionId = 'balance' | 'accounts' | 'projects' | 'goals' | 'transactions';
@@ -102,15 +98,6 @@ export interface UserSettings {
   safetyMargin: number;
   maxMonthlyCreditSpend?: number;
   creditSafetyMargin?: number;
-}
-
-export interface NotificationPreferences {
-  dailyReminders: boolean;
-  dailyReminderTime: { hour: number; minute: number };
-  expenseReminders: boolean;
-  expenseReminderTime: { hour: number; minute: number };
-  creditCardAlerts: boolean;
-  creditCardAlertTime: { hour: number; minute: number };
 }
 
 export const DEFAULT_TAGS: Tag[] = [

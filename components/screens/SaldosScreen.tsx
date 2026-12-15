@@ -1,5 +1,5 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Pressable, FlatList, ScrollView, Alert, Modal, TextInput, Switch, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Pressable, FlatList, ScrollView, Alert, Modal, TextInput, Switch, Platform, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/hooks/useTheme';
 import { useStoreContext } from '@/context/StoreContext';
@@ -18,6 +18,12 @@ interface Props { viewStateRef?: React.MutableRefObject<SaldosViewState | null>;
 const EMPTY_TRANSACTIONS: Transaction[] = [];
 const monthLabel = (month: string) => financialDate(`${month}-01`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 const filterCount = (f: SaldosFilters) => Number(f.type !== 'todas') + Number(f.accountId !== 'todas') + Number(f.status !== 'todos') + Number(!!f.query.trim()) + Number(f.includeAdjustments);
+
+// No PC (web) não há como rolar uma lista horizontal com o mouse e a barra fica oculta; os cards quebram linha.
+function CardRow<T>({ data, keyExtractor, renderItem, initialNumToRender }: { data: T[]; keyExtractor: (item: T) => string; renderItem: (info: { item: T }) => React.ReactElement; initialNumToRender?: number }) {
+  if (Platform.OS === 'web') return <View style={styles.cardRow}>{data.map(item => <React.Fragment key={keyExtractor(item)}>{renderItem({ item })}</React.Fragment>)}</View>;
+  return <FlatList horizontal data={data} keyExtractor={keyExtractor} initialNumToRender={initialNumToRender} windowSize={3} showsHorizontalScrollIndicator={false} renderItem={renderItem} />;
+}
 
 // Blocos independentes da busca e paginação: digitar não reconstrói todos os cards.
 const OverviewSections = React.memo(function OverviewSections({ sections, index, month, today, accounts, projects, goals, colors, width, fontScale, onNavigate, onProject, onAccount }: {
@@ -47,7 +53,7 @@ const OverviewSections = React.memo(function OverviewSections({ sections, index,
       if (section.id === 'accounts') return <View key={section.id} style={styles.section}>
         <Text style={[styles.title, text]}>Contas e cartões — hoje</Text>
         {accounts.length === 0 ? <TouchableOpacity accessibilityRole="button" onPress={() => onNavigate?.('contas')}><Text style={text}>Cadastre sua primeira conta</Text></TouchableOpacity> :
-          <FlatList horizontal data={accounts} keyExtractor={a => a.id} showsHorizontalScrollIndicator={false} initialNumToRender={3} windowSize={3} renderItem={({ item: account }) => {
+          <CardRow data={accounts} keyExtractor={a => a.id} initialNumToRender={3} renderItem={({ item: account }) => {
             const card = account.type === 'cartao_credito';
             return <TouchableOpacity accessibilityRole="button" accessibilityLabel={card ? `Abrir cartão ${account.name}` : `Ver lançamentos de ${account.name}`} onPress={() => onAccount(account)} style={[styles.smallCard, surface, { width: Math.min(width - 32, 220) }]}>
               <Ionicons name={account.icon as any} size={22} color={account.color} />
@@ -60,7 +66,7 @@ const OverviewSections = React.memo(function OverviewSections({ sections, index,
       </View>;
       if (section.id === 'projects' && activeProjects.length) return <View key={section.id} style={styles.section}>
         <Text style={[styles.title, text]}>Projetos — acumulado</Text>
-        <FlatList horizontal data={activeProjects} keyExtractor={p => p.id} initialNumToRender={2} windowSize={3} showsHorizontalScrollIndicator={false} renderItem={({ item: project }) => {
+        <CardRow data={activeProjects} keyExtractor={p => p.id} initialNumToRender={2} renderItem={({ item: project }) => {
           const stats = index.projects.get(project.id) || EMPTY_PROJECT;
           const progress = project.targetBudget > 0 ? Math.min(stats.spent / project.targetBudget, 1) : 0;
           return <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Abrir projeto ${project.name}`} onPress={() => onProject(project)} style={[styles.wideCard, surface, { width: Math.min(width - 48, 420) }]}>
@@ -76,7 +82,7 @@ const OverviewSections = React.memo(function OverviewSections({ sections, index,
       </View>;
       if (section.id === 'goals' && goals.length) return <View key={section.id} style={styles.section}>
         <Text style={[styles.title, text]}>Metas — realizado até hoje</Text>
-        <FlatList horizontal data={goals} keyExtractor={g => g.id} initialNumToRender={2} windowSize={3} showsHorizontalScrollIndicator={false} renderItem={({ item: goal }) => {
+        <CardRow data={goals} keyExtractor={g => g.id} initialNumToRender={2} renderItem={({ item: goal }) => {
           const saved = index.goalAmounts.get(goal.id) || 0;
           const progress = goal.targetAmount > 0 ? Math.min(saved / goal.targetAmount, 1) : 0;
           return <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Gerenciar meta ${goal.name}`} onPress={() => onNavigate?.('metas', goal.id)} style={[styles.wideCard, surface, { width: Math.min(width - 48, 420) }]}>
@@ -232,6 +238,7 @@ function FilterChip({ label, selected, onPress, colors }: { label: string; selec
   return <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={[styles.chip, { backgroundColor: selected ? colors.foreground : colors.card, borderColor: colors.border }]}><Text style={{ color: selected ? colors.background : colors.foreground }}>{label}</Text></TouchableOpacity>;
 }
 const styles = StyleSheet.create({
+  cardRow: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, alignItems: 'flex-start' }, gridCell: { flexBasis: '48%', flexGrow: 1, flexShrink: 1, minWidth: 0 },
   monthCard: { padding: 8, gap: 0 }, monthNavigation: { flexDirection: 'row', alignItems: 'center' },
   content: { padding: 16, paddingBottom: 32 }, section: { gap: 12, marginBottom: 16 }, card: { padding: 20, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, gap: 8 },

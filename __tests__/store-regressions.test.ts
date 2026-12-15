@@ -9,12 +9,7 @@ import { dayKey } from '../lib/financialDate';
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock')
 );
-jest.mock('../services/notificationService', () => ({
-  scheduleDailyReminder: jest.fn(), scheduleExpenseReminder: jest.fn(),
-  scheduleCreditCardAlert: jest.fn(), cancelDailyReminder: jest.fn(),
-  cancelExpenseReminder: jest.fn(), cancelCreditCardAlert: jest.fn(),
-  hasNotificationPermission: jest.fn(async () => false),
-}));
+jest.mock('../services/notificationService', () => ({ cancelLegacyReminders: jest.fn(async () => undefined) }));
 
 const account: Account = { id: 'bank', name: 'Banco', type: 'corrente', balance: 0, color: '#000', icon: 'wallet' };
 const tx = (overrides: Partial<Transaction>): Transaction => ({
@@ -38,20 +33,18 @@ beforeEach(async () => {
   await AsyncStorage.clear();
 });
 
-it('atualiza dados e preferências em memória após restaurar, sem reiniciar o app', async () => {
+it('atualiza dados em memória após restaurar, sem reiniciar o app', async () => {
   const { result } = await openStore();
   const snapshot = parseBackup({ accounts: [{ ...account, balance: 100 }], transactions: [tx({})] }).data;
   snapshot.projects = [{ id: 'project', name: 'Viagem', color: '#000', targetBudget: 1000 }];
   snapshot.goals = [{ id: 'goal', name: 'Reserva', color: '#000', icon: 'flag', savedAmount: 10, monthlyContribution: 100, targetAmount: 1000 }];
   snapshot.userSettings = { dailyAllowance: 50, safetyMargin: 200 };
-  snapshot.notificationPreferences.dailyReminders = false;
   await act(async () => { await result.current.restoreBackup(buildBackup(snapshot)); });
   expect(result.current.transactions).toEqual(snapshot.transactions);
   expect(result.current.totalBalance).toBe(100);
   expect(result.current.projects).toEqual(snapshot.projects);
   expect(result.current.goals).toEqual(snapshot.goals);
   expect(result.current.userSettings).toEqual(snapshot.userSettings);
-  expect(result.current.notificationPreferences.dailyReminders).toBe(false);
 });
 
 it('contabiliza nas metas apenas aportes realizados e divide centavos sem duplicar valores', async () => {
@@ -182,52 +175,6 @@ it('serializa criações e usa IDs únicos mesmo no mesmo milissegundo', async (
     expect(result.current.totalBalance).toBe(600);
     expect(JSON.parse((await AsyncStorage.getItem('@horizonte:transactions'))!)).toHaveLength(3);
   } finally { clock.mockRestore(); }
-});
-
-it('reprocessar a mesma notificação não cria uma segunda despesa', async () => {
-  await seed([]); const { result } = await openStore();
-  await act(async () => {
-    await result.current.addTransaction({ ...tx({ type: 'despesa' }), notificationImportId: 'capture-id' });
-    await result.current.addTransaction({ ...tx({ type: 'despesa' }), notificationImportId: 'capture-id' });
-  });
-  expect(result.current.transactions).toHaveLength(1);
-  expect(result.current.totalBalance).toBe(-100);
-});
-
-it('identificadores diferentes da mesma compra e lançamento manual exigem confirmação', async () => {
-  await seed([tx({ type: 'despesa', description: 'Registrada manualmente' })]);
-  const { result } = await openStore();
-  await act(async () => {
-    await expect(result.current.addTransaction({ ...tx({ type: 'despesa' }), notificationImportId: 'other-event' })).rejects.toThrow('parecido');
-    await result.current.addTransaction({ ...tx({ type: 'despesa' }), notificationImportId: 'other-event', notificationImportOverride: true });
-  });
-  expect(result.current.transactions).toHaveLength(2);
-  expect(result.current.transactions[0]).not.toHaveProperty('notificationImportOverride');
-  await act(async () => {
-    await expect(result.current.addTransaction({ ...tx({ type: 'despesa' }), notificationImportId: 'third-event' })).rejects.toThrow('parecido');
-  });
-  expect(result.current.transactions).toHaveLength(2);
-});
-
-it('duas capturas simultâneas com IDs diferentes não atravessam a conferência de duplicatas', async () => {
-  await seed([]); const { result } = await openStore();
-  let writes: PromiseSettledResult<unknown>[] = [];
-  await act(async () => { writes = await Promise.allSettled(['event-a', 'event-b'].map(notificationImportId => result.current.addTransaction({ ...tx({ type: 'despesa' }), notificationImportId }))); });
-  expect(writes.map(write => write.status).sort()).toEqual(['fulfilled', 'rejected']);
-  expect(result.current.transactions).toHaveLength(1);
-});
-
-it('reenvio de compra parcelada reconhece o total e não cria novas parcelas', async () => {
-  const card: Account = { ...account, id: 'card', type: 'cartao_credito', closingDay: 20, dueDay: 28 };
-  await seed([], [card]); const { result } = await openStore();
-  const purchase = { ...tx({ type: 'despesa', amount: 100.01, accountId: 'card', date: '2026-10-10' }), totalInstallments: 3 };
-  await act(async () => {
-    await result.current.addTransaction({ ...purchase, notificationImportId: 'first-event' });
-    await expect(result.current.addTransaction({ ...purchase, notificationImportId: 'second-event' })).rejects.toThrow('parecido');
-    await result.current.addTransaction({ ...purchase, notificationImportId: 'first-event' });
-  });
-  expect(result.current.transactions).toHaveLength(3);
-  expect(Math.round(result.current.transactions.reduce((sum, t) => sum + t.amount, 0) * 100)).toBe(10001);
 });
 
 it('uma criação que falhou não bloqueia a fila nem remove dados anteriores', async () => {

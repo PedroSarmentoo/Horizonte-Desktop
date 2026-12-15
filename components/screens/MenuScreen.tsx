@@ -9,7 +9,6 @@ import {
   Alert,
   Platform,
   Modal,
-  Switch,
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '@/hooks/useTheme'
@@ -17,8 +16,6 @@ import { useStoreContext } from '@/context/StoreContext'
 import * as FileSystem from 'expo-file-system'
 import * as Sharing from 'expo-sharing'
 import * as DocumentPicker from 'expo-document-picker'
-import * as Notifications from 'expo-notifications'
-import { DEFAULT_NOTIFICATION_CHANNEL_ID, requestPermissions } from '@/services/notificationService'
 import { PRIMARY_COLORS } from '@/constants/theme'
 import { TagManagementModal } from '../TagManagementModal'
 import { AdjustmentManagementModal } from '../AdjustmentManagementModal'
@@ -85,51 +82,18 @@ export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavig
     clearAllData,
     syncBalances,
     purgeAdjustments,
-    notificationPreferences,
-    toggleNotificationPreference,
-    updateNotificationTime
   } = useStoreContext()
 
   const [themeModalVisible, setThemeModalVisible] = useState(false)
   const [colorModalVisible, setColorModalVisible] = useState(false)
   const [tagModalVisible, setTagModalVisible] = useState(false) // 👉 Novo estado
   const [adjustmentModalVisible, setAdjustmentModalVisible] = useState(false) // 👉 Novo estado
-  const [timePickerVisible, setTimePickerVisible] = useState(false)
-  const [editingTimeKey, setEditingTimeKey] = useState<'dailyReminderTime' | 'expenseReminderTime' | 'creditCardAlertTime' | null>(null)
-  const [tempHour, setTempHour] = useState(0)
-  const [tempMinute, setTempMinute] = useState(0)
   const [busyOperation, setBusyOperation] = useState<string | null>(null)
 
   const runOperation = async (name: string, operation: () => Promise<unknown>) => {
     if (busyOperation) return
     setBusyOperation(name)
     try { await operation() } finally { setBusyOperation(null) }
-  }
-
-  const openTimePicker = (key: 'dailyReminderTime' | 'expenseReminderTime' | 'creditCardAlertTime') => {
-    const time = notificationPreferences[key] || { hour: 0, minute: 0 }
-    setTempHour(time.hour)
-    setTempMinute(time.minute)
-    setEditingTimeKey(key)
-    setTimePickerVisible(true)
-  }
-
-  const handleSaveTime = async () => {
-    if (editingTimeKey) {
-      try {
-        await updateNotificationTime(editingTimeKey, tempHour, tempMinute)
-        setTimePickerVisible(false)
-        setEditingTimeKey(null)
-      } catch {
-        if (Platform.OS === 'web') alert('Não foi possível atualizar o horário da notificação.')
-        else Alert.alert('Erro', 'Não foi possível atualizar o horário da notificação.')
-      }
-    }
-  }
-
-  const formatTime = (time: { hour: number; minute: number }) => {
-    if (!time) return '00:00'
-    return `${String(time.hour).padStart(2, '0')}:${String(time.minute).padStart(2, '0')}`
   }
 
   const themeModeLabel = {
@@ -139,21 +103,6 @@ export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavig
   }[themeMode]
 
   const currentColorLabel = PRIMARY_COLORS.find(c => c.value === primaryColor)?.label || 'Customizada'
-
-  const handleNotificationToggle = async (key: 'dailyReminders' | 'expenseReminders' | 'creditCardAlerts', enabled: boolean) => {
-    try {
-      if (!enabled) {
-        await toggleNotificationPreference(key, false)
-        return
-      }
-      if (await requestPermissions()) await toggleNotificationPreference(key, true)
-      else if (Platform.OS === 'web') alert('Permissão necessária para notificações.')
-      else Alert.alert('Permissão necessária', 'Autorize as notificações nas configurações do dispositivo.')
-    } catch {
-      if (Platform.OS === 'web') alert('Não foi possível atualizar a notificação.')
-      else Alert.alert('Erro', 'Não foi possível atualizar a notificação.')
-    }
-  }
 
   const handleSyncBalances = async () => {
     if (Platform.OS === 'web') {
@@ -201,37 +150,6 @@ export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavig
           }
         ]
       )
-    }
-  }
-
-  const handleTestNotification = async () => {
-    try {
-      if (!(await requestPermissions())) {
-        if (Platform.OS === 'web') alert('Permissão necessária para notificações.')
-        else Alert.alert('Permissão necessária', 'Autorize as notificações nas configurações do dispositivo.')
-        return
-      }
-      await Notifications.scheduleNotificationAsync({
-        content: {
-          title: 'Notificação de Teste 🚀',
-          body: 'Isso é um teste de notificação funcionando no Android 13+!',
-          sound: true,
-        },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-          seconds: 5,
-          channelId: DEFAULT_NOTIFICATION_CHANNEL_ID,
-        },
-      });
-      if (Platform.OS === 'web') {
-        alert('A notificação aparecerá em 5 segundos.');
-      } else {
-        Alert.alert('Sucesso', 'A notificação aparecerá em 5 segundos. Oculte o app para testar em segundo plano.');
-      }
-    } catch (error) {
-      console.error(error);
-      if (Platform.OS === 'web') alert('Erro ao agendar a notificação de teste.');
-      else Alert.alert('Erro', 'Não foi possível agendar a notificação de teste.');
     }
   }
 
@@ -501,108 +419,6 @@ export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavig
         </View>
       </View>
 
-      {/* Notificações */}
-      <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>NOTIFICAÇÕES</Text>
-      <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <View style={styles.switchItem}>
-          <View style={{ flex: 1, paddingRight: 16 }}>
-            <Text style={[styles.switchLabel, { color: colors.foreground }]}>Lembretes Diários</Text>
-            <Text style={[styles.switchDesc, { color: colors.mutedForeground }]}>Lembrar de registrar os gastos do dia.</Text>
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <TouchableOpacity 
-              accessibilityRole="button"
-              accessibilityLabel="Editar horário dos lembretes diários"
-              onPress={() => openTimePicker('dailyReminderTime')}
-              disabled={!(notificationPreferences?.dailyReminders ?? false)}
-              style={[
-                styles.editIconContainer, 
-                { opacity: (notificationPreferences?.dailyReminders ?? false) ? 1 : 0.3 }
-              ]}
-            >
-              <Ionicons name="pencil" size={20} color="#FFF" />
-            </TouchableOpacity>
-            <Switch
-              value={notificationPreferences?.dailyReminders ?? false}
-              accessibilityLabel="Ativar lembretes diários"
-              onValueChange={(value) => handleNotificationToggle('dailyReminders', value)}
-              trackColor={{ true: colors.primary, false: colors.border }}
-            />
-          </View>
-          <Text style={[styles.timeValue, { color: colors.mutedForeground }]}>{formatTime(notificationPreferences?.dailyReminderTime)}</Text>
-        </View>
-
-        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
-          <View style={styles.switchItem}>
-            <View style={{ flex: 1, paddingRight: 16 }}>
-              <Text style={[styles.switchLabel, { color: colors.foreground }]}>Registro de Despesas</Text>
-              <Text style={[styles.switchDesc, { color: colors.mutedForeground }]}>Lembrar de registrar os gastos do dia.</Text>
-            </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <TouchableOpacity 
-                accessibilityRole="button"
-                accessibilityLabel="Editar horário do lembrete de despesas"
-                onPress={() => openTimePicker('expenseReminderTime')}
-                disabled={!(notificationPreferences?.expenseReminders ?? false)}
-                style={[
-                  styles.editIconContainer, 
-                  { opacity: (notificationPreferences?.expenseReminders ?? false) ? 1 : 0.3 }
-                ]}
-              >
-                <Ionicons name="pencil" size={20} color="#FFF" />
-              </TouchableOpacity>
-              <Switch
-                value={notificationPreferences?.expenseReminders ?? false}
-                accessibilityLabel="Ativar lembrete de despesas"
-                onValueChange={(value) => handleNotificationToggle('expenseReminders', value)}
-                trackColor={{ true: colors.primary, false: colors.border }}
-              />
-            </View>
-            <Text style={[styles.timeValue, { color: colors.mutedForeground }]}>{formatTime(notificationPreferences?.expenseReminderTime)}</Text>
-          </View>
-        </View>
-
-        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
-          <View style={styles.switchItem}>
-            <View style={{ flex: 1, paddingRight: 16 }}>
-              <Text style={[styles.switchLabel, { color: colors.foreground }]}>Lembrete de Cartão</Text>
-              <Text style={[styles.switchDesc, { color: colors.mutedForeground }]}>Lembrar de conferir as faturas do cartão.</Text>
-            </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <TouchableOpacity 
-                accessibilityRole="button"
-                accessibilityLabel="Editar horário dos alertas de cartão"
-                onPress={() => openTimePicker('creditCardAlertTime')}
-                disabled={!(notificationPreferences?.creditCardAlerts ?? false)}
-                style={[
-                  styles.editIconContainer, 
-                  { opacity: (notificationPreferences?.creditCardAlerts ?? false) ? 1 : 0.3 }
-                ]}
-              >
-                <Ionicons name="pencil" size={20} color="#FFF" />
-              </TouchableOpacity>
-              <Switch
-                value={notificationPreferences?.creditCardAlerts ?? false}
-                accessibilityLabel="Ativar alertas de cartão"
-                onValueChange={(value) => handleNotificationToggle('creditCardAlerts', value)}
-                trackColor={{ true: colors.primary, false: colors.border }}
-              />
-            </View>
-            <Text style={[styles.timeValue, { color: colors.mutedForeground }]}>{formatTime(notificationPreferences?.creditCardAlertTime)}</Text>
-          </View>
-        </View>
-        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
-          <MenuItem
-            icon="flask-outline"
-            label="Enviar Notificação de Teste"
-            value={busyOperation === 'notification' ? 'Enviando...' : undefined}
-            disabled={!!busyOperation}
-            onPress={() => runOperation('notification', handleTestNotification)}
-            colors={colors}
-          />
-        </View>
-      </View>
-
       {/* Dados e Backup (NOVA SESSÃO) */}
       <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>BACKUP E EXPORTAÇÃO</Text>
       <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -759,63 +575,6 @@ export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavig
         onClose={() => setAdjustmentModalVisible(false)}
       />
 
-      <Modal visible={timePickerVisible} transparent animationType="fade" onRequestClose={() => setTimePickerVisible(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.modalTitle, { color: colors.foreground }]}>Selecionar Horário</Text>
-            
-            <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 24, marginBottom: 32 }}>
-              <View style={{ alignItems: 'center', gap: 12 }}>
-                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Aumentar hora" style={styles.timeControl} onPress={() => setTempHour(h => (h + 1) % 24)}>
-                  <Ionicons name="chevron-up" size={32} color={colors.primary} />
-                </TouchableOpacity>
-                <Text style={{ fontSize: 42, fontWeight: '700', color: colors.foreground }}>
-                  {String(tempHour).padStart(2, '0')}
-                </Text>
-                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Diminuir hora" style={styles.timeControl} onPress={() => setTempHour(h => (h - 1 + 24) % 24)}>
-                  <Ionicons name="chevron-down" size={32} color={colors.primary} />
-                </TouchableOpacity>
-                <Text style={{ fontSize: 12, color: colors.mutedForeground, fontWeight: '600' }}>HORA</Text>
-              </View>
-
-              <Text style={{ fontSize: 42, fontWeight: '700', color: colors.foreground, marginTop: -20 }}>:</Text>
-
-              <View style={{ alignItems: 'center', gap: 12 }}>
-                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Aumentar minutos" style={styles.timeControl} onPress={() => setTempMinute(m => (m + 5) % 60)}>
-                  <Ionicons name="chevron-up" size={32} color={colors.primary} />
-                </TouchableOpacity>
-                <Text style={{ fontSize: 42, fontWeight: '700', color: colors.foreground }}>
-                  {String(tempMinute).padStart(2, '0')}
-                </Text>
-                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Diminuir minutos" style={styles.timeControl} onPress={() => setTempMinute(m => (m - 5 + 60) % 60)}>
-                  <Ionicons name="chevron-down" size={32} color={colors.primary} />
-                </TouchableOpacity>
-                <Text style={{ fontSize: 12, color: colors.mutedForeground, fontWeight: '600' }}>MIN</Text>
-              </View>
-            </View>
-
-            <View style={{ flexDirection: 'row', gap: 12 }}>
-              <TouchableOpacity 
-                accessibilityRole="button"
-                accessibilityLabel="Cancelar edição de horário"
-                style={[styles.modalCloseBtn, { flex: 1, borderTopWidth: 0 }]} 
-                onPress={() => setTimePickerVisible(false)}
-              >
-                <Text style={{ color: colors.mutedForeground, fontSize: 16, fontWeight: '600' }}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity 
-                accessibilityRole="button"
-                accessibilityLabel="Salvar horário"
-                style={[styles.modalCloseBtn, { flex: 1, borderTopWidth: 0 }]} 
-                onPress={handleSaveTime}
-              >
-                <Text style={{ color: colors.primary, fontSize: 16, fontWeight: '700' }}>Salvar</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
     </ScrollView>
   )
 }
@@ -837,11 +596,6 @@ const styles = StyleSheet.create({
   menuIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   menuLabel: { flex: 1, fontSize: 15, fontWeight: '400' },
   menuValue: { fontSize: 14 },
-  switchItem: { flexDirection: 'row', alignItems: 'center', padding: 14, gap: 12 },
-  switchLabel: { fontSize: 15, fontWeight: '500' },
-  switchDesc: { fontSize: 12, marginTop: 4 },
-  timeBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
-  timeValue: { fontSize: 12, fontWeight: '700', marginRight: 4 },
   footer: { textAlign: 'center', fontSize: 12, marginTop: 8 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 24 },
   modalContent: { width: '100%', borderRadius: 20, borderWidth: 1, padding: 24 },
@@ -849,6 +603,4 @@ const styles = StyleSheet.create({
   modalOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 16, borderRadius: 12, marginBottom: 8 },
   modalCloseBtn: { alignItems: 'center', paddingTop: 16, marginTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(0,0,0,0.1)' },
   colorCircle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  editIconContainer: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  timeControl: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
 })

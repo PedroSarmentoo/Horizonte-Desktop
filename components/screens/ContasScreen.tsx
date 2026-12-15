@@ -62,6 +62,8 @@ const ACCOUNT_TYPES: { value: Account['type']; label: string }[] = [
   { value: 'poupanca', label: 'Poupança' },
   { value: 'investimento', label: 'Investimento' },
   { value: 'carteira', label: 'Carteira' },
+  { value: 'vale_alimentacao', label: 'Vale Alimentação' },
+  { value: 'vale_refeicao', label: 'Vale Refeição' },
 ];
 
 export function ContasScreen() {
@@ -80,7 +82,6 @@ export function ContasScreen() {
   // 👉 ESTADOS DO CARTÃO DE CRÉDITO
   const [closingDay, setClosingDay] = useState('');
   const [dueDay, setDueDay] = useState('');
-  const [creditLimit, setCreditLimit] = useState('');
   const [saving, setSaving] = useState(false);
 
   const openAdd = useCallback(() => {
@@ -92,7 +93,6 @@ export function ContasScreen() {
     setSelectedIcon('card');
     setClosingDay('');
     setDueDay('');
-    setCreditLimit('');
     setModalVisible(true);
   }, []);
 
@@ -112,7 +112,6 @@ export function ContasScreen() {
       setSelectedIcon(acc.icon);
       setClosingDay(acc.closingDay ? acc.closingDay.toString() : '');
       setDueDay(acc.dueDay ? acc.dueDay.toString() : '');
-      setCreditLimit(acc.creditLimit ? acc.creditLimit.toFixed(2).replace('.', ',') : '');
       setModalVisible(true);
     });
   }, []);
@@ -127,13 +126,11 @@ export function ContasScreen() {
     let parsedBalance = 0;
     let finalClosingDay: number | undefined = undefined;
     let finalDueDay: number | undefined = undefined;
-    let finalCreditLimit: number | undefined = undefined;
 
     if (type === 'cartao_credito') {
       try {
         finalClosingDay = parseCardDay(closingDay, 'Dia de fechamento');
         finalDueDay = parseCardDay(dueDay, 'Dia de vencimento');
-        finalCreditLimit = parseAccountAmount(creditLimit, 'o limite do cartão', false);
       } catch (error) {
         Alert.alert('Dados do cartão inválidos', error instanceof Error ? error.message : 'Revise os dados do cartão.');
         return;
@@ -170,7 +167,6 @@ export function ContasScreen() {
         icon: selectedIcon,
         closingDay: finalClosingDay,
         dueDay: finalDueDay,
-        creditLimit: finalCreditLimit,
       };
 
       const hasBalanceChanged = type !== 'cartao_credito' && parsedBalance !== editAccount.balance;
@@ -212,7 +208,6 @@ export function ContasScreen() {
         icon: selectedIcon,
         closingDay: finalClosingDay,
         dueDay: finalDueDay,
-        creditLimit: finalCreditLimit,
       };
       await saveAccount(newAccount);
     }
@@ -510,35 +505,6 @@ export function ContasScreen() {
                   />
                 </View>
               </View>
-            )}
-
-            {type === 'cartao_credito' && (
-              <>
-                <Text
-                  style={[
-                    styles.fieldLabel,
-                    { color: colors.mutedForeground, marginTop: 12 },
-                  ]}
-                >
-                  Limite Total do Cartão (R$)
-                </Text>
-                <TextInput
-                  style={[
-                    styles.input,
-                    {
-                      color: colors.foreground,
-                      borderColor: colors.border,
-                      backgroundColor: colors.card,
-                    },
-                  ]}
-                  value={creditLimit}
-                  onChangeText={setCreditLimit}
-                  accessibilityLabel='Limite total do cartão'
-                  placeholder='0,00'
-                  placeholderTextColor={colors.mutedForeground}
-                  keyboardType='decimal-pad'
-                />
-              </>
             )}
 
             <Text

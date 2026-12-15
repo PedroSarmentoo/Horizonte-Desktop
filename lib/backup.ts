@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Account, Transaction, Tag, Project, Goal, HomeSection, TotaisSection, UserSettings, NotificationPreferences, DEFAULT_TAGS } from '@/constants/types';
+import { Account, Transaction, Tag, Project, Goal, HomeSection, TotaisSection, UserSettings, DEFAULT_TAGS } from '@/constants/types';
 import { PRIMARY_COLORS } from '@/constants/theme';
 import { recoverLedgerWrite } from './ledgerStorage';
 
@@ -7,14 +7,13 @@ export interface BackupData {
   accounts: Account[]; transactions: Transaction[]; tags: Tag[];
   projects: Project[]; goals: Goal[]; monthlyBudgets: Record<string, number>;
   showPending: boolean; hasSeenOnboarding: boolean;
-  notificationPreferences: NotificationPreferences;
   homeLayout: HomeSection[]; totaisLayout: TotaisSection[]; userSettings: UserSettings;
   themeMode: 'system' | 'light' | 'dark'; primaryColor: string;
 }
 const fields: Record<keyof BackupData, string> = {
   accounts: 'accounts', transactions: 'transactions', tags: 'tags', projects: 'projects', goals: 'goals',
   monthlyBudgets: 'monthly_budgets', showPending: 'show_pending', hasSeenOnboarding: 'onboarding',
-  notificationPreferences: 'notification_prefs', homeLayout: 'home_layout', totaisLayout: 'totais_layout',
+  homeLayout: 'home_layout', totaisLayout: 'totais_layout',
   userSettings: 'user_settings', themeMode: 'theme_mode', primaryColor: 'primary_color',
 };
 const fieldNames = Object.keys(fields) as (keyof BackupData)[];
@@ -27,11 +26,6 @@ function defaults(): BackupData {
   return {
     accounts: [], transactions: [], tags: DEFAULT_TAGS, projects: [], goals: [], monthlyBudgets: {},
     showPending: true, hasSeenOnboarding: true,
-    notificationPreferences: {
-      dailyReminders: false, dailyReminderTime: { hour: 20, minute: 0 },
-      expenseReminders: false, expenseReminderTime: { hour: 9, minute: 0 },
-      creditCardAlerts: false, creditCardAlertTime: { hour: 8, minute: 0 },
-    },
     homeLayout: ['balance', 'accounts', 'projects', 'goals', 'transactions'].map(id => ({ id, visible: true })) as HomeSection[],
     totaisLayout: ['stats', 'category', 'period'].map(id => ({ id, visible: true })) as TotaisSection[],
     userSettings: { dailyAllowance: 0, safetyMargin: 0 }, themeMode: 'system', primaryColor: PRIMARY_COLORS[0].value,
@@ -72,7 +66,7 @@ export function parseBackup(input: unknown): { version: string; data: BackupData
   }
   for (const a of data.accounts) {
     ensure(text(a.name) && number(a.balance) && text(a.color) && text(a.icon), 'conta');
-    ensure(['corrente', 'poupanca', 'investimento', 'carteira', 'cartao_credito'].includes(a.type), 'tipo de conta');
+    ensure(['corrente', 'poupanca', 'investimento', 'carteira', 'vale_alimentacao', 'vale_refeicao', 'cartao_credito'].includes(a.type), 'tipo de conta');
     for (const day of [a.closingDay, a.dueDay]) ensure(day === undefined || (Number.isInteger(day) && day >= 1 && day <= 31), 'dia do cartão');
     ensure(a.creditLimit === undefined || nonnegative(a.creditLimit), 'limite do cartão');
   }
@@ -105,12 +99,6 @@ export function parseBackup(input: unknown): { version: string; data: BackupData
   ensure(typeof data.showPending === 'boolean' && typeof data.hasSeenOnboarding === 'boolean', 'preferências');
   ensure(record(data.userSettings) && nonnegative(data.userSettings.dailyAllowance) && nonnegative(data.userSettings.safetyMargin), 'configurações financeiras');
   for (const value of [data.userSettings.maxMonthlyCreditSpend, data.userSettings.creditSafetyMargin]) ensure(value === undefined || nonnegative(value), 'configurações do cartão');
-  const prefs = data.notificationPreferences;
-  ensure(record(prefs), 'notificações');
-  for (const value of [prefs.dailyReminders, prefs.expenseReminders, prefs.creditCardAlerts]) ensure(typeof value === 'boolean', 'notificações');
-  for (const time of [prefs.dailyReminderTime, prefs.expenseReminderTime, prefs.creditCardAlertTime]) {
-    ensure(record(time) && Number.isInteger(time.hour) && time.hour >= 0 && time.hour <= 23 && Number.isInteger(time.minute) && time.minute >= 0 && time.minute <= 59, 'horário');
-  }
   for (const [layout, allowed] of [[data.homeLayout, ['balance', 'accounts', 'projects', 'goals', 'transactions']], [data.totaisLayout, ['stats', 'category', 'period']]] as const) {
     ensure(Array.isArray(layout), 'organização da tela');
     const ids = new Set<string>();
