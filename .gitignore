@@ -55,3 +55,6 @@ node_modules
 # Horizonte Desktop
 data/
 dist-web/
+
+# Instalador Electron
+dist-electron/

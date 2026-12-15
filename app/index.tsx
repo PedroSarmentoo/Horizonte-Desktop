@@ -20,7 +20,6 @@ import { CartaoScreen, CardViewState } from '@/components/screens/CartaoScreen'
 import { ProjetosScreen } from '@/components/screens/ProjetosScreen'
 import { MetasScreen } from '@/components/screens/MetasScreen'
 import { ReceberScreen } from '@/components/screens/ReceberScreen'
-import { ImportarExtratoScreen } from '@/components/screens/ImportarExtratoScreen'
 import { HomeLayoutScreen } from '@/components/screens/HomeLayoutScreen'
 import { TotaisLayoutScreen } from '@/components/screens/TotaisLayoutScreen'
 import { Redirect, useRouter } from 'expo-router'
@@ -73,7 +72,6 @@ export default function HomePage() {
   const renderScreen = () => {
     switch (activeTab) {
       case 'saldos': return <SaldosScreen viewStateRef={saldosViewRef} onNavigate={navigateFromSaldos} />
-      case 'importar': return <ImportarExtratoScreen />
       case 'receber': return <ReceberScreen />
       case 'totais': return <TotaisScreen />
       case 'horizonte': return <HorizonteScreen />

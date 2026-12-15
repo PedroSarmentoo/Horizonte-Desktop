@@ -1,5 +1,5 @@
 @echo off
-rem Inicia o Horizonte Desktop e abre no navegador. Dados em .\data\ (sem internet, exceto a leitura de prints pelo agy).
+rem Inicia o Horizonte Desktop e abre no navegador. Dados em .\data\ (sem internet).
 cd /d "%~dp0"
 if not exist node_modules (
   echo Instalando dependencias...

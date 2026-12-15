@@ -193,13 +193,12 @@ const tags = [...DEFAULT_TAGS];
 config.tags.forEach((t, i) => { if (!tags.some(x => x.label === t.label)) tags.push({ id: String(8 + i), ...t }); });
 const usadas = new Set(txs.map(t => t.tag).filter(Boolean));
 for (const u of usadas) if (!tags.some(t => t.label === u)) avisos.push(`Categoria sem tag cadastrada: ${u}`);
-const catalog = config.catalogo.map(([match, description, category, action, usual], i) => ({ id: `cat-plan-${i + 1}`, match, description, category, action, ...(usual ? { usualAmount: usual } : {}) }));
 
 // ---- Conferências ----
 const nov = txs.filter(t => t.id.startsWith('plan-') && /^plan-\d+$/.test(t.id));
 const novoMes = linhas.map(l => l.split('|')).filter(c => c[1] === 'nov./2026');
 const soma = (tipo) => novoMes.filter(c => c[2] === tipo).reduce((s, c) => s + cents(brl(c[6])), 0) / 100;
-console.log(`Linhas lidas: ${total} | transações geradas: ${txs.length} | contas/cartões: ${accounts.length} | categorias novas: ${tags.length - DEFAULT_TAGS.length} | regras de catálogo: ${catalog.length}`);
+console.log(`Linhas lidas: ${total} | transações geradas: ${txs.length} | contas/cartões: ${accounts.length} | categorias novas: ${tags.length - DEFAULT_TAGS.length}`);
 console.log(`Conferência nov/2026 (planilha: receitas 2577,36 · despesas 2557,86 · neutro 1676,43): receitas ${soma('Receita').toFixed(2)} · despesas ${soma('Despesa').toFixed(2)} · neutro ${(soma('Pagamento Fatura') + soma('Transferência')).toFixed(2)}`);
 console.log('Saldos:\n  ' + resumoSaldos.join('\n  '));
 console.log(`Futuros: ${txs.filter(t => !t.paid).length} lançamentos previstos (parcelas, fixos, VA)`);
@@ -215,14 +214,12 @@ const contasAtuais = atual['@horizonte:accounts'] ? JSON.parse(atual['@horizonte
 if (existentes.length || contasAtuais.length) { console.error(`\nRecusado: já existem ${contasAtuais.length} conta(s) e ${existentes.length} lançamento(s) em data/horizonte.json. Esvazie os dados no app ou apague o arquivo (há backup em data/backups) e rode de novo.`); process.exit(1); }
 fs.mkdirSync(path.join(dataDir, 'backups'), { recursive: true });
 if (fs.existsSync(arquivo)) fs.copyFileSync(arquivo, path.join(dataDir, 'backups', `pre-planilha-${Date.now()}.json`));
-const memoria = atual['@horizonte:statement_import'] ? JSON.parse(atual['@horizonte:statement_import']) : {};
 const novo = {
   ...atual,
   '@horizonte:accounts': JSON.stringify(accounts),
   '@horizonte:transactions': JSON.stringify(txs),
   '@horizonte:tags': JSON.stringify(tags),
   '@horizonte:onboarding': 'true',
-  '@horizonte:statement_import': JSON.stringify({ categoryMemory: memoria.categoryMemory || {}, catalog }),
 };
 const tmp = `${arquivo}.tmp`;
 fs.writeFileSync(tmp, JSON.stringify(novo)); fs.renameSync(tmp, arquivo);

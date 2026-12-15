@@ -3,7 +3,6 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createStorage } = require('./storage');
-const { createExtractor } = require('./extract');
 
 const HOST = '127.0.0.1';
 const MAX_BODY = 50 * 1024 * 1024;
@@ -33,9 +32,8 @@ function serveStatic(staticDir, urlPath, res) {
 }
 
 /** Cria o servidor sem iniciá-lo. */
-function createServer({ dataDir, staticDir, extractor }) {
+function createServer({ dataDir, staticDir }) {
   const storage = createStorage(dataDir);
-  const extract = extractor || createExtractor();
   return http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://localhost');
@@ -45,16 +43,6 @@ function createServer({ dataDir, staticDir, extractor }) {
         try { change = JSON.parse(await readBody(req)); } catch (e) { if (e.status) throw e; return send(res, 400, { error: 'JSON inválido.' }); }
         await storage.apply(change || {});
         return send(res, 200, { ok: true });
-      }
-      if (url.pathname === '/api/extract' && req.method === 'POST') {
-        let body;
-        try { body = JSON.parse(await readBody(req)); } catch (e) { if (e.status) throw e; return send(res, 400, { error: 'JSON inválido.' }); }
-        return send(res, 202, { jobId: extract.start(body || {}) });
-      }
-      const job = /^\/api\/extract\/([\w-]+)$/.exec(url.pathname);
-      if (job && req.method === 'GET') {
-        const found = extract.get(job[1]);
-        return found ? send(res, 200, found) : send(res, 404, { error: 'Tarefa inexistente.' });
       }
       if (url.pathname.startsWith('/api/')) return send(res, 404, { error: 'Rota inexistente.' });
       if (req.method === 'GET') return serveStatic(staticDir, url.pathname, res);
