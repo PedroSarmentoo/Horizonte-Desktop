@@ -22,6 +22,36 @@ const PARENT: Partial<Record<TabType, TabType>> = { home_layout: 'menu', totais_
 
 export const CONTENT_MAX_WIDTH = 1200
 
+/**
+ * Em telas largas o conteúdo fica limitado a CONTENT_MAX_WIDTH e centralizado, mas a barra de rolagem
+ * deve ficar na borda da janela. Por isso a área rolável ocupa toda a largura e só o conteúdo interno
+ * (primeiro filho de cada rolagem vertical) é limitado e centralizado.
+ */
+function fitScrollContent(root: HTMLElement) {
+  const seen = new WeakSet<Element>()
+  const apply = () => {
+    root.querySelectorAll('div').forEach(el => {
+      if (seen.has(el)) return
+      seen.add(el)
+      const cs = getComputedStyle(el)
+      const vertical = (cs.overflowY === 'auto' || cs.overflowY === 'scroll') && cs.overflowX !== 'auto' && cs.overflowX !== 'scroll'
+      const inner = el.firstElementChild as HTMLElement | null
+      if (!vertical || !inner) return
+      inner.style.width = '100%'
+      inner.style.maxWidth = `${CONTENT_MAX_WIDTH}px`
+      inner.style.marginLeft = 'auto'
+      inner.style.marginRight = 'auto'
+      inner.style.boxSizing = 'border-box'
+    })
+  }
+  let frame = 0
+  const schedule = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; apply() }) }
+  const observer = new MutationObserver(schedule)
+  observer.observe(root, { childList: true, subtree: true })
+  apply()
+  return () => { observer.disconnect(); if (frame) cancelAnimationFrame(frame) }
+}
+
 interface Props {
   activeTab: TabType
   onTabChange: (tab: TabType) => void
@@ -37,6 +67,12 @@ function isTyping(target: EventTarget | null) {
 export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: Props) {
   const { colors } = useTheme()
   const selected = PARENT[activeTab] || activeTab
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return
+    const root = document.getElementById('shell-page')
+    return root ? fitScrollContent(root) : undefined
+  }, [])
 
   // Atalho: "N" abre um novo lançamento (ignorado enquanto digita em um campo).
   useEffect(() => {
@@ -88,7 +124,7 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
         </ScrollView>
       </View>
       <View style={styles.main}>
-        <View style={styles.page}>{children}</View>
+        <View nativeID="shell-page" style={styles.page}>{children}</View>
       </View>
     </View>
   )
@@ -108,5 +144,5 @@ const styles = StyleSheet.create({
   item: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 10, marginBottom: 2 },
   itemLabel: { fontSize: 14 },
   main: { flex: 1, alignItems: 'center' },
-  page: { flex: 1, width: '100%', maxWidth: CONTENT_MAX_WIDTH },
+  page: { flex: 1, width: '100%' },
 })
