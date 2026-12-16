@@ -38,31 +38,36 @@ const OverviewSections = React.memo(function OverviewSections({ sections, index,
   const summary = index.summary(month);
   const totalExpenses = (Math.round(summary.expense * 100) + Math.round(summary.pendingExpense * 100)) / 100;
   const wide = width / fontScale >= 1100; // PC: blocos lado a lado em 2 colunas
-  const cell = (id: string, node: React.ReactNode) => node && wide ? <View key={id} style={styles.gridCell}>{node}</View> : node;
+  const cell = (id: string, node: React.ReactNode) => node && wide ? <View key={id} style={id === 'balance' || id === 'accounts' ? styles.fullCell : styles.gridCell}>{node}</View> : node;
   return <View style={wide ? styles.grid : undefined}>
     {sections.filter(s => s.visible).map(section => cell(section.id, (() => {
       if (section.id === 'balance') return <View key={section.id} testID="saldos-summary" style={[styles.card, surface, { borderTopWidth: 4, borderTopColor: colors.primary }]}>
         <Text style={[styles.label, muted]}>Saldo realizado hoje</Text>
-        <Text style={[styles.balance, { color: index.totalBalance < 0 ? colors.destructive : colors.foreground }]}>{money(index.totalBalance)}</Text>
+        <Text accessibilityLabel={money(index.totalBalance)} style={[styles.balance, { color: index.totalBalance < 0 ? colors.destructive : colors.foreground }]}>{money(index.totalBalance).replace(/,\d+$/, '')}<Text style={styles.cents}>{money(index.totalBalance).match(/,\d+$/)?.[0] || ''}</Text></Text>
         <Text style={[styles.caption, muted]}>Resumo de {monthLabel(month)}</Text>
         <View style={styles.stats}>
           <View style={[styles.stat, width / fontScale < 340 && { flexBasis: '100%' }]}><Text style={[styles.caption, muted]}>Receitas realizadas</Text><Text style={[styles.value, text]}>{money(summary.income)}</Text></View>
           <View style={[styles.stat, width / fontScale < 340 && { flexBasis: '100%' }]}><Text style={[styles.caption, muted]}>Todas as despesas</Text><Text style={[styles.value, text]}>{money(totalExpenses)}</Text></View>
         </View>
       </View>;
-      if (section.id === 'accounts') return <View key={section.id} style={styles.section}>
+      if (section.id === 'accounts') return <View key={section.id} style={[styles.section, { marginTop: 20 }]}>
         <Text style={[styles.title, text]}>Contas e cartões — hoje</Text>
         {accounts.length === 0 ? <TouchableOpacity accessibilityRole="button" onPress={() => onNavigate?.('contas')}><Text style={text}>Cadastre sua primeira conta</Text></TouchableOpacity> :
-          <CardRow data={accounts} keyExtractor={a => a.id} initialNumToRender={3} renderItem={({ item: account }) => {
-            const card = account.type === 'cartao_credito';
-            return <TouchableOpacity accessibilityRole="button" accessibilityLabel={card ? `Abrir cartão ${account.name}` : `Ver lançamentos de ${account.name}`} onPress={() => onAccount(account)} style={[styles.smallCard, surface, { width: Math.min(width - 32, 220) }]}>
+          (() => {
+            const renderAccount = (account: typeof accounts[number], fixedWidth?: boolean) => {
+              const card = account.type === 'cartao_credito';
+            return <TouchableOpacity accessibilityRole="button" accessibilityLabel={card ? `Abrir cartão ${account.name}` : `Ver lançamentos de ${account.name}`} onPress={() => onAccount(account)} style={[styles.smallCard, surface, fixedWidth ? styles.accountCardWide : { width: Math.min(width - 32, 220) }]}>
               <Ionicons name={account.icon as any} size={22} color={account.color} />
               <Text style={[styles.label, text]}>{account.name}</Text>
+              {card && <Text style={[styles.caption, muted]}>Cartão de crédito</Text>}
               <Text style={[styles.value, text]}>{money(card ? index.openInvoiceTotals.get(account.id) || 0 : index.balances.get(account.id) || 0)}</Text>
               <Text style={[styles.caption, muted]}>{card ? 'Fatura aberta registrada' : 'Saldo realizado hoje'}</Text>
               {card && <Text style={[styles.caption, muted]}>Total a pagar, com parcelas: {money(index.cardDebt.get(account.id) || 0)}</Text>}
             </TouchableOpacity>;
-          }} />}
+            };
+            return wide ? <View style={styles.accountGrid}>{accounts.map(a => <React.Fragment key={a.id}>{renderAccount(a, true)}</React.Fragment>)}</View>
+              : <CardRow data={accounts} keyExtractor={a => a.id} initialNumToRender={3} renderItem={({ item }) => renderAccount(item)} />;
+          })()}
       </View>;
       if (section.id === 'projects' && activeProjects.length) return <View key={section.id} style={styles.section}>
         <Text style={[styles.title, text]}>Projetos — acumulado</Text>
@@ -180,8 +185,8 @@ export function SaldosScreen({ viewStateRef, onNavigate }: Props) {
   const renderItem = useCallback(({ item: tx, index: position }: { item: Transaction; index: number }) => {
     const meta = index.metadata.get(tx.id)!;
     const previous = visibleTransactions[position - 1];
-    return <View>
-      {(!previous || index.metadata.get(previous.id)?.day !== meta.day) && <Text style={[styles.dayHeading, { color: colors.mutedForeground }]}>{formatDate(meta.day)}</Text>}
+    const newDay = !!previous && index.metadata.get(previous.id)?.day !== meta.day;
+    return <View style={newDay ? { marginTop: 16 } : undefined}>
       <TransactionItem transaction={tx} account={index.accountById.get(tx.accountId)} targetAccount={index.accountById.get(tx.targetAccountId || '')} selectedAccountId={filters.accountId} status={meta.status} tag={tagByLabel.get(tx.tag || '')} colors={colors} hideIcon swipeable rowRefs={rowRefs} onSwipeableWillOpen={onSwipeOpen} renderRightActions={renderActions} onConfirm={busyId ? undefined : confirmPayment} />
     </View>;
   }, [index, visibleTransactions, filters.accountId, tagByLabel, colors, rowRefs, onSwipeOpen, renderActions, busyId, confirmPayment]);
@@ -239,10 +244,10 @@ function FilterChip({ label, selected, onPress, colors }: { label: string; selec
 }
 const styles = StyleSheet.create({
   cardRow: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, alignItems: 'flex-start' }, gridCell: { flexBasis: '48%', flexGrow: 1, flexShrink: 1, minWidth: 0 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, alignItems: 'flex-start' }, gridCell: { flexBasis: '48%', flexGrow: 1, flexShrink: 1, minWidth: 0 }, fullCell: { flexBasis: '100%', minWidth: 0 }, accountCardWide: { width: '23.8%', minWidth: 200, marginRight: 0, minHeight: 150 }, accountGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   monthCard: { padding: 8, gap: 0 }, monthNavigation: { flexDirection: 'row', alignItems: 'center' },
   content: { padding: 16, paddingBottom: 32 }, section: { gap: 12, marginBottom: 16 }, card: { padding: 20, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, gap: 8 },
-  title: { fontSize: 17, fontWeight: '700', flexShrink: 1 }, label: { fontSize: 14, fontWeight: '600', marginVertical: 4 }, caption: { fontSize: 13, lineHeight: 19 }, balance: { fontSize: 32, fontWeight: '700', flexShrink: 1 }, value: { fontSize: 17, fontWeight: '600', flexShrink: 1 },
+  title: { fontSize: 17, fontWeight: '700', flexShrink: 1 }, label: { fontSize: 14, fontWeight: '600', marginVertical: 4 }, caption: { fontSize: 13, lineHeight: 19 }, balance: { fontSize: 32, fontWeight: '700', flexShrink: 1 }, cents: { fontSize: 20, fontWeight: '700' }, value: { fontSize: 17, fontWeight: '600', flexShrink: 1 },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }, iconButton: { padding: 12, minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' }, stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginVertical: 8 }, stat: { flexBasis: '44%', flexGrow: 1, gap: 4 },
   smallCard: { padding: 16, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, marginRight: 12, gap: 6 }, wideCard: { padding: 20, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, marginRight: 12, gap: 8 }, track: { height: 8, borderRadius: 4, overflow: 'hidden', marginVertical: 8 }, fill: { height: 8, borderRadius: 4 },
   input: { padding: 14, borderRadius: 12, borderWidth: 1, fontSize: 16 }, button: { padding: 16, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', marginVertical: 12 }, dayHeading: { fontSize: 13, fontWeight: '600', marginTop: 16, marginBottom: 8 }, deleteAction: { width: 88, alignItems: 'center', justifyContent: 'center' },

@@ -11,6 +11,7 @@ import {
   Platform,
   Alert,
   Switch,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,6 +25,8 @@ const PROJECT_COLORS = [
 export function ProjetosScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const wide = windowWidth / fontScale >= 1100; // PC: cartões em 2 colunas
   const { transactions, projects, getProjectStats, addProject, updateProject, deleteProject } = useStoreContext();
 
   const [modalVisible, setModalVisible] = useState(false);
@@ -159,7 +162,7 @@ export function ProjetosScreen() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.content, wide && styles.wideContent]} showsVerticalScrollIndicator={false}>
         {projectStats.length === 0 ? (
           <View style={styles.emptyState}>
             <Ionicons name="briefcase-outline" size={64} color={colors.mutedForeground} style={{ opacity: 0.5 }} />
@@ -180,7 +183,7 @@ export function ProjetosScreen() {
           projectStats.map((project) => {
             const isInactive = project.active === false;
             return (
-              <View key={project.id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, opacity: isInactive ? 0.6 : 1 }]}>
+              <View key={project.id} style={[styles.card, wide && styles.wideItem, { backgroundColor: colors.card, borderColor: colors.border, opacity: isInactive ? 0.6 : 1 }]}>
                 <View style={styles.cardHeader}>
                   <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, flex: 1 }}>
                     <View style={[styles.iconBox, { backgroundColor: isInactive ? colors.mutedForeground + '20' : project.color + '20' }]}>
@@ -219,6 +222,9 @@ export function ProjetosScreen() {
                     />
                   </View>
                   <View style={styles.budgetLabels}>
+                    <Text style={[styles.budgetLabelText, { color: project.isOverBudget && !isInactive ? colors.destructive : colors.mutedForeground }]}>
+                      {project.targetBudget > 0 ? `${Math.round((project.totalSpent / project.targetBudget) * 100)}% do orçamento` : 'Sem orçamento'}
+                    </Text>
                     <Text style={[styles.budgetLabelText, { color: colors.mutedForeground }]}>
                       Juntei: {formatCurrency(project.totalIncome)}
                     </Text>
@@ -328,6 +334,8 @@ const styles = StyleSheet.create({
   newProjectBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
   newProjectBtnText: { color: '#FFF', fontWeight: '600', fontSize: 14 },
   content: { padding: 20, gap: 16 },
+  wideContent: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' },
+  wideItem: { width: '48.5%', flexGrow: 1 },
   card: {
     borderRadius: 16,
     padding: 16,
@@ -370,7 +378,7 @@ const styles = StyleSheet.create({
   colorRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 },
   colorCircle: { width: 32, height: 32, borderRadius: 16 },
   colorCircleSelected: { borderWidth: 3, borderColor: '#FFF', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.5, shadowRadius: 3, elevation: 4 },
-  emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60, gap: 12 },
+  emptyState: { width: '100%', alignItems: 'center', justifyContent: 'center', paddingVertical: 60, gap: 12 },
   emptyTitle: { fontSize: 18, fontWeight: '700', marginTop: 8 },
   emptyText: { textAlign: 'center', fontSize: 14, lineHeight: 20, paddingHorizontal: 20 },
   mockBtn: { marginTop: 16, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1 },

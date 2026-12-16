@@ -453,7 +453,8 @@ export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavig
       </View>
 
       {/* Danger zone */}
-      <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border, marginTop: 8 }]}>
+      <Text style={[styles.sectionTitle, { color: colors.destructive }]}>CORREÇÕES E ZONA DE RISCO</Text>
+      <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <MenuItem
           icon="sync-outline"
           label="Sincronizar Saldos (Correção)"

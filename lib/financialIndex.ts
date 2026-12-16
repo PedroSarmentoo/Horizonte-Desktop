@@ -67,8 +67,6 @@ export function buildFinancialIndex(accounts: Account[], transactions: Transacti
       const month = invoiceMonth(tx, card);
       const invoice = cardIndex.invoices.get(card.id + ':' + month)!;
       metadata.get(tx.id)!.status = tx.paid || invoice.pending === 0 ? 'realizado' : invoice.due < todayKey ? 'vencido' : 'previsto';
-      const value = tx.type === 'receita' ? -amount : amount;
-      if (day <= todayKey && Number(month.replace('-', '')) === openInvoices.get(card.id)) openInvoiceTotals.set(card.id, (openInvoiceTotals.get(card.id) || 0) + value);
     }
     if (tx.projectId) {
       const stats = projects.get(tx.projectId) || { ...EMPTY_PROJECT };
@@ -81,6 +79,11 @@ export function buildFinancialIndex(accounts: Account[], transactions: Transacti
       const share = Math.floor(amount / ids.length);
       ids.forEach((id, index) => goalCents.set(id, goalCents.get(id)! + share + (index < amount % ids.length ? 1 : 0)));
     }
+  }
+  // Fatura aberta = a mesma fatura mostrada em Cartões (restante a pagar), inclusive itens com data futura.
+  for (const [cardId, key] of openInvoices) {
+    const invoice = cardIndex.invoices.get(`${cardId}:${String(key).slice(0, 4)}-${String(key).slice(4)}`);
+    if (invoice) openInvoiceTotals.set(cardId, Math.max(0, invoice.pending));
   }
   for (const invoice of cardIndex.invoices.values()) {
     const pending = Math.max(0, invoice.pending);

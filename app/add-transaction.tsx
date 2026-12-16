@@ -21,6 +21,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/useTheme';
 import { useStoreContext } from '@/context/StoreContext';
+import { baseDescription, suggestTransactions } from '@/lib/descriptionMemory';
+import type { Transaction } from '@/constants/types';
 import {
   TransactionType,
   RecurrenceType,
@@ -85,6 +87,28 @@ export default function AddTransactionScreen() {
   const [goalIds, setGoalIds] = useState<string[]>([]);
 
   const handleAmountChange = (text: string) => setAmount(formatCurrencyMask(text));
+  const [descriptionFocused, setDescriptionFocused] = useState(false);
+  // "Memória": sugestões a partir de lançamentos anteriores (só ao criar, não ao editar)
+  const suggestions = useMemo(
+    () => (descriptionFocused && !txId ? suggestTransactions(transactions, description) : []),
+    [descriptionFocused, txId, transactions, description],
+  );
+  const applySuggestion = (source: Transaction) => {
+    setDescription(baseDescription(source.description));
+    if (source.type !== 'transferencia') setType(source.type);
+    if (accounts.some((a) => a.id === source.accountId)) {
+      setAccountId(source.accountId);
+      const acc = accounts.find((a) => a.id === source.accountId);
+      setPaid(acc?.type === 'cartao_credito' ? false : true);
+    }
+    if (source.tag && tags.some((t) => t.label === source.tag)) setTag(source.tag);
+    setProjectId(source.projectId && projects.some((p) => p.id === source.projectId) ? source.projectId : undefined);
+    // O valor só é repetido para compras à vista e se o campo ainda estiver vazio
+    if (!amount && !(source.totalInstallments && source.totalInstallments > 1)) {
+      setAmount(formatCurrencyMask(String(Math.round(source.amount * 100))));
+    }
+    setDescriptionFocused(false);
+  };
 
   const firstCashAccountId = accounts.find(account => account.type !== 'cartao_credito')?.id ?? accounts[0]?.id ?? '';
   const [accountId, setAccountId] = useState(initialAccountId ?? firstCashAccountId);
@@ -118,6 +142,12 @@ export default function AddTransactionScreen() {
       }
     }
   }, [isCreditCardSelected, type, isEditing]);
+
+  // Novo lançamento: trocar entre cartão e conta corrente refaz o padrão de "pago"
+  // (cartão fica em aberto; conta corrente já nasce paga), sem herdar o estado da conta anterior.
+  useEffect(() => {
+    if (!isEditing) setPaid(!isCreditCardSelected);
+  }, [isCreditCardSelected, isEditing]);
 
   useEffect(() => {
     if (loading || isEditing) return;
@@ -521,10 +551,37 @@ export default function AddTransactionScreen() {
               style={[styles.input, { color: colors.foreground, borderColor: colors.border, backgroundColor: colors.card }]}
               accessibilityLabel="Descrição do lançamento"
               value={description}
-              onChangeText={setDescription}
+              onChangeText={(text) => { setDescription(text); setDescriptionFocused(true); }}
+              onFocus={() => setDescriptionFocused(true)}
+              onBlur={() => setTimeout(() => setDescriptionFocused(false), 150)}
               placeholder='Ex: Almoço, Uber... (Opcional)'
               placeholderTextColor={colors.mutedForeground}
             />
+            {suggestions.length > 0 && (
+              <View style={[styles.suggestions, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={[styles.suggestionsHint, { color: colors.mutedForeground }]}>Usar lançamento anterior</Text>
+                {suggestions.map((s) => {
+                  const account = accounts.find((a) => a.id === s.accountId);
+                  return (
+                    <TouchableOpacity
+                      key={s.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Usar lançamento anterior: ${baseDescription(s.description)}`}
+                      style={[styles.suggestionRow, { borderTopColor: colors.border }]}
+                      onPress={() => applySuggestion(s)}
+                    >
+                      <Ionicons name="time-outline" size={16} color={colors.mutedForeground} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.suggestionTitle, { color: colors.foreground }]} numberOfLines={1}>{baseDescription(s.description)}</Text>
+                        <Text style={[styles.suggestionMeta, { color: colors.mutedForeground }]} numberOfLines={1}>
+                          {[account?.name, s.tag].filter(Boolean).join(' · ')}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
           </View>
 
           <View style={styles.field}>
@@ -639,10 +696,10 @@ export default function AddTransactionScreen() {
                     key={opt.value}
                     accessibilityLabel={`Repetição: ${opt.label}`}
                     accessibilityState={{ selected: recurrence === opt.value }}
-                    style={[styles.chip, { borderColor: colors.primary, backgroundColor: recurrence === opt.value ? colors.primary : 'transparent' }]}
+                    style={[styles.chip, { borderColor: recurrence === opt.value ? colors.primary : colors.border, backgroundColor: recurrence === opt.value ? colors.primary : 'transparent' }]}
                     onPress={() => { setRecurrence(opt.value); if (opt.value !== 'unica') setInstallments(1); }}
                   >
-                    <Text style={[styles.chipText, { color: recurrence === opt.value ? '#FFF' : colors.primary }]}>{opt.label}</Text>
+                    <Text style={[styles.chipText, { color: recurrence === opt.value ? '#FFF' : colors.foreground }]}>{opt.label}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -727,6 +784,11 @@ const styles = StyleSheet.create({
   label: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
   amountInput: { fontSize: 32, fontWeight: '700', borderBottomWidth: 1, paddingBottom: 4 },
   input: { borderWidth: 1, borderRadius: 10, padding: 12, fontSize: 15 },
+  suggestions: { borderWidth: 1, borderRadius: 10, marginTop: 6, overflow: 'hidden' },
+  suggestionsHint: { fontSize: 11, fontWeight: '600', paddingHorizontal: 12, paddingTop: 8, paddingBottom: 4 },
+  suggestionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  suggestionTitle: { fontSize: 14, fontWeight: '600' },
+  suggestionMeta: { fontSize: 12, marginTop: 2 },
   dateButton: { minHeight: 48, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderRadius: 10, padding: 12 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1 },

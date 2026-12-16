@@ -1,5 +1,6 @@
 import { financialDate, goalForecast } from '@/lib/financialDate';
 import React, { useState } from 'react';
+import { useWindowDimensions } from 'react-native';
 import {
   View,
   Text,
@@ -25,6 +26,8 @@ export function MetasScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { goals, addGoal, updateGoal, deleteGoal, getGoalSavedAmount, today } = useStoreContext();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const wide = windowWidth / fontScale >= 1100; // PC: cartões em 2 colunas
 
   const [modalVisible, setModalVisible] = useState(false);
   const [editingGoalId, setEditingGoalId] = useState<string | null>(null);
@@ -123,19 +126,22 @@ export function MetasScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={[styles.header, { paddingTop: Math.max(insets.top, 20) }]}>
-        <Text style={[styles.title, { color: colors.foreground }]}>Metas</Text>
+        <View>
+          <Text style={[styles.title, { color: colors.foreground }]}>Metas</Text>
+          <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>Objetivos e prazos</Text>
+        </View>
         <TouchableOpacity
           style={[styles.addBtn, { backgroundColor: colors.primary }]}
           onPress={openNewGoalModal}
           accessibilityRole="button"
           accessibilityLabel="Criar nova meta"
         >
-          <Ionicons name="add" size={24} color="#FFF" />
+          <Text style={styles.addBtnText}>Nova meta</Text>
         </TouchableOpacity>
       </View>
 
       <ScrollView 
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 80 }]}
+        contentContainerStyle={[styles.content, wide && styles.wideContent, { paddingBottom: insets.bottom + 80 }]}
         showsVerticalScrollIndicator={false}
       >
         {goals.length === 0 ? (
@@ -147,17 +153,26 @@ export function MetasScreen() {
             <Text style={[styles.emptySubtext, { color: colors.mutedForeground }]}>
               Crie uma meta para planejar quanto tempo falta para alcançar seus objetivos.
             </Text>
+            <TouchableOpacity
+              style={[styles.emptyBtn, { borderColor: colors.primary }]}
+              onPress={openNewGoalModal}
+              accessibilityRole="button"
+              accessibilityLabel="Criar primeira meta"
+            >
+              <Text style={{ color: colors.primary, fontWeight: '600' }}>Criar meta</Text>
+            </TouchableOpacity>
           </View>
         ) : (
           goals.map(goal => {
             const savedAmount = getGoalSavedAmount(goal.id);
             const remainingAmount = Math.max(0, goal.targetAmount - savedAmount);
+            const percent = goal.targetAmount > 0 ? Math.min(Math.max(savedAmount / goal.targetAmount, 0), 1) : 0;
             const timeString = goalForecast(remainingAmount, goal.monthlyContribution, financialDate(today));
 
             return (
               <View
                 key={goal.id}
-                style={[styles.goalCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                style={[styles.goalCard, wide && styles.wideItem, { backgroundColor: colors.card, borderColor: colors.border }]}
               >
                 <View style={styles.goalHeader}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -173,6 +188,16 @@ export function MetasScreen() {
                     <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Excluir meta ${goal.name}`} onPress={() => handleDeleteGoal(goal.id)} hitSlop={10}>
                       <Ionicons name="trash-outline" size={20} color={colors.destructive} />
                     </TouchableOpacity>
+                  </View>
+                </View>
+
+                <View>
+                  <View accessible accessibilityLabel={`Guardado: ${Math.round(percent * 100)}% da meta`} style={[styles.track, { backgroundColor: colors.border }]}>
+                    <View style={{ height: 8, borderRadius: 4, width: `${percent * 100}%`, backgroundColor: goal.color }} />
+                  </View>
+                  <View style={styles.trackLabels}>
+                    <Text style={[styles.valueLabel, { color: colors.mutedForeground, marginBottom: 0 }]}>Guardado: {formatCurrency(savedAmount)}</Text>
+                    <Text style={[styles.valueLabel, { color: colors.mutedForeground, marginBottom: 0 }]}>{Math.round(percent * 100)}%</Text>
                   </View>
                 </View>
 
@@ -316,20 +341,17 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 28,
-    fontWeight: '700',
+    fontWeight: '800',
   },
-  addBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  subtitle: { fontSize: 15, marginTop: 4 },
+  addBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
+  addBtnText: { color: '#FFF', fontWeight: '600', fontSize: 14 },
   content: {
     padding: 20,
     gap: 16,
   },
   emptyContainer: {
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 60,
@@ -376,6 +398,11 @@ const styles = StyleSheet.create({
   valueItem: {
     flex: 1,
   },
+  wideContent: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' },
+  wideItem: { width: '48.5%', flexGrow: 1 },
+  track: { height: 8, borderRadius: 4, overflow: 'hidden' },
+  trackLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
+  emptyBtn: { marginTop: 8, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1 },
   valueLabel: {
     fontSize: 12,
     marginBottom: 4,

@@ -48,11 +48,18 @@ export const AccountItem = React.memo(({
         />
       </View>
       <View style={styles.accountInfo}>
-        <Text
-          style={[styles.accountName, { color: colors.foreground }]}
-        >
-          {account.name}
-        </Text>
+        <View style={styles.nameRow}>
+          <Text
+            style={[styles.accountName, { color: colors.foreground }]}
+          >
+            {account.name}
+          </Text>
+          {canBePrimary && isPrimary && (
+            <View style={[styles.badge, { backgroundColor: colors.primary + '22' }]}>
+              <Text style={[styles.badgeText, { color: colors.primary }]}>Principal</Text>
+            </View>
+          )}
+        </View>
         <Text
           style={[
             styles.accountType,
@@ -98,7 +105,7 @@ export const AccountItem = React.memo(({
             >
               <Ionicons
                 name='star-outline'
-                size={16}
+                size={18}
                 color={colors.primary}
               />
             </TouchableOpacity>
@@ -106,7 +113,7 @@ export const AccountItem = React.memo(({
           {canBePrimary && isPrimary && (
             <Ionicons
               name='star'
-              size={16}
+              size={18}
               color={colors.primary}
             />
           )}
@@ -118,7 +125,7 @@ export const AccountItem = React.memo(({
           >
             <Ionicons
               name='pencil-outline'
-              size={16}
+              size={18}
               color={colors.mutedForeground}
             />
           </TouchableOpacity>
@@ -130,7 +137,7 @@ export const AccountItem = React.memo(({
           >
             <Ionicons
               name='trash-outline'
-              size={16}
+              size={18}
               color={colors.destructive}
             />
           </TouchableOpacity>
@@ -160,9 +167,12 @@ const styles = StyleSheet.create({
     marginVertical: 14,
   },
   accountInfo: { flex: 1, gap: 3 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
+  badgeText: { fontSize: 11, fontWeight: '700' },
   accountName: { fontSize: 15, fontWeight: '600' },
   accountType: { fontSize: 12 },
   accountRight: { alignItems: 'flex-end', gap: 6 },
   accountBalance: { fontSize: 16, fontWeight: '700' },
-  accountActions: { flexDirection: 'row', gap: 14, alignItems: 'center' },
+  accountActions: { flexDirection: 'row', gap: 16, alignItems: 'center' },
 });

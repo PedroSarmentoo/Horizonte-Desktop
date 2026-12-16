@@ -76,9 +76,9 @@ export function ReceberScreen() {
 
   const text = { color: colors.foreground }, muted = { color: colors.mutedForeground };
   const surface = { backgroundColor: colors.card, borderColor: colors.border };
-  const button = (label: string, onPress: () => void, primary = false) => (
+  const button = (label: string, onPress: () => void, primary = false, shown = label) => (
     <TouchableOpacity accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[styles.button, primary ? { backgroundColor: colors.primary } : surface]}>
-      <Text style={{ color: primary ? '#FFF' : colors.foreground, fontWeight: '700' }}>{label}</Text>
+      <Text style={{ color: primary ? '#FFF' : colors.foreground, fontWeight: '700' }}>{shown}</Text>
     </TouchableOpacity>
   );
   const input = (label: string, value: string, onChange: (v: string) => void, width: number, placeholder = label) => (
@@ -140,8 +140,8 @@ export function ReceberScreen() {
                   <Text style={[styles.note, muted]}>{r.origin ? `${r.origin} · ` : ''}cobrado {formatCurrency(r.amount)} · recebido {formatCurrency(paidOf(r))}{r.notes ? ` · ${r.notes}` : ''}</Text>
                 </View>
                 <Text style={[styles.label, { color: pending > 0 ? colors.primary : colors.mutedForeground }]}>{pending > 0 ? formatCurrency(pending) : 'Quitado'}</Text>
-                {pending > 0 && !open && button(`Receber de ${r.person}: ${r.description}`, () => setReceiving({ id: r.id, amount: pending.toFixed(2).replace('.', ','), accountId: banks[0]?.id || NONE }))}
-                {!open && <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Remover cobrança ${r.description} de ${r.person}`} onPress={() => remove(r)}><Text style={{ color: colors.destructive, fontWeight: '700' }}>Remover</Text></TouchableOpacity>}
+                {pending > 0 && !open && button(`Receber de ${r.person}: ${r.description}`, () => setReceiving({ id: r.id, amount: pending.toFixed(2).replace('.', ','), accountId: banks[0]?.id || NONE }), false, 'Receber')}
+                {!open && <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Remover cobrança ${r.description} de ${r.person}`} onPress={() => remove(r)} style={[styles.button, { borderColor: colors.destructive }]}><Text style={{ color: colors.destructive, fontWeight: '700' }}>Remover</Text></TouchableOpacity>}
               </View>
               {open && receiving && <View style={styles.row}>
                 {input('Valor recebido', receiving.amount, amount => setReceiving({ ...receiving, amount }), 120)}
@@ -167,7 +167,7 @@ export function ReceberScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 32, gap: 12 }, title: { fontSize: 22, fontWeight: '800' }, note: { fontSize: 13, lineHeight: 19 },
+  content: { padding: 16, paddingBottom: 32, gap: 12 }, title: { fontSize: 28, fontWeight: '800' }, note: { fontSize: 13, lineHeight: 19 },
   card: { padding: 16, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, gap: 12 }, label: { fontSize: 14, fontWeight: '700' }, row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' }, item: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12, gap: 10 },
   chip: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10, borderWidth: 1 }, input: { padding: 10, borderRadius: 10, borderWidth: 1, fontSize: 14 },

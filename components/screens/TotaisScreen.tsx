@@ -52,7 +52,7 @@ export function TotaisScreen() {
   return <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
     <View style={styles.topRow}>
       <View style={[styles.segmented, { backgroundColor: colors.secondary }]}>
-        {(['semana', 'mes', 'ano'] as TotalsPeriod[]).map(value => <TouchableOpacity key={value} accessibilityRole="button" accessibilityState={{ selected: period === value }} accessibilityLabel={`Exibir ${value}`} style={[styles.segBtn, period === value && { backgroundColor: colors.card }]} onPress={() => { setPeriod(value); setCurrentPeriod(); }}><Text style={[styles.segText, { color: period === value ? colors.foreground : colors.mutedForeground }]}>{value[0].toUpperCase() + value.slice(1)}</Text></TouchableOpacity>)}
+        {(['semana', 'mes', 'ano'] as TotalsPeriod[]).map(value => <TouchableOpacity key={value} accessibilityRole="button" accessibilityState={{ selected: period === value }} accessibilityLabel={`Exibir ${value}`} style={[styles.segBtn, period === value && { backgroundColor: colors.card }]} onPress={() => { setPeriod(value); setCurrentPeriod(); }}><Text style={[styles.segText, { color: period === value ? colors.foreground : colors.mutedForeground }]}>{value === 'mes' ? 'Mês' : value[0].toUpperCase() + value.slice(1)}</Text></TouchableOpacity>)}
       </View>
     </View>
     <View style={[styles.periodNav, { borderColor: colors.border, backgroundColor: colors.card }]}>

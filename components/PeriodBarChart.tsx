@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import Svg, { Rect, G, Text as SvgText, Line } from 'react-native-svg';
+import Svg, { Path, G, Text as SvgText, Line } from 'react-native-svg';
 import { Transaction } from '@/constants/types';
 import { useTheme } from '@/hooks/useTheme';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -24,40 +24,41 @@ export function PeriodBarChart({ transactions, period, refDate, title = 'Compara
 
   const data = useMemo(() => {
     const expenses = transactions.filter((t) => t.type === 'despesa');
-    let chartData: { label: string; value: number }[] = [];
+    const add = (bar: { paid: number; pending: number; items: Transaction[] }, tx: Transaction) => { bar.items.push(tx); if (tx.paid) bar.paid += tx.amount; else bar.pending += tx.amount; };
+    let chartData: { label: string; paid: number; pending: number; items: Transaction[] }[] = [];
 
     if (period === 'ano') {
       const months = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-      chartData = months.map((label) => ({ label, value: 0 }));
+      chartData = months.map((label) => ({ label, paid: 0, pending: 0, items: [] as Transaction[] }));
       expenses.forEach((tx) => {
         const date = financialDate(tx.date);
-        chartData[date.getMonth()].value += tx.amount;
+        add(chartData[date.getMonth()], tx);
       });
     } else if (period === 'mes') {
       chartData = [
-        { label: 'S1', value: 0 },
-        { label: 'S2', value: 0 },
-        { label: 'S3', value: 0 },
-        { label: 'S4', value: 0 },
+        { label: 'S1', paid: 0, pending: 0, items: [] },
+        { label: 'S2', paid: 0, pending: 0, items: [] },
+        { label: 'S3', paid: 0, pending: 0, items: [] },
+        { label: 'S4', paid: 0, pending: 0, items: [] },
       ];
       const daysInMonth = getDaysInMonth(refDate);
-      if (daysInMonth > 28) chartData.push({ label: 'S5', value: 0 });
+      if (daysInMonth > 28) chartData.push({ label: 'S5', paid: 0, pending: 0, items: [] });
 
       expenses.forEach((tx) => {
         const date = financialDate(tx.date);
         const day = date.getDate();
-        if (day <= 7) chartData[0].value += tx.amount;
-        else if (day <= 14) chartData[1].value += tx.amount;
-        else if (day <= 21) chartData[2].value += tx.amount;
-        else if (day <= 28) chartData[3].value += tx.amount;
-        else chartData[4].value += tx.amount;
+        if (day <= 7) add(chartData[0], tx);
+        else if (day <= 14) add(chartData[1], tx);
+        else if (day <= 21) add(chartData[2], tx);
+        else if (day <= 28) add(chartData[3], tx);
+        else add(chartData[4], tx);
       });
     } else if (period === 'semana') {
       const weekDays = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sab'];
-      chartData = weekDays.map((label) => ({ label, value: 0 }));
+      chartData = weekDays.map((label) => ({ label, paid: 0, pending: 0, items: [] as Transaction[] }));
       expenses.forEach((tx) => {
         const date = financialDate(tx.date);
-        chartData[date.getDay()].value += tx.amount;
+        add(chartData[date.getDay()], tx);
       });
     }
 
@@ -66,106 +67,144 @@ export function PeriodBarChart({ transactions, period, refDate, title = 'Compara
 
   useEffect(() => { setSelectedBar(null); }, [period, refDate, transactions]);
 
-  const maxValue = useMemo(() => {
-    const max = Math.max(...data.map(d => d.value));
-    return max > 0 ? max : 100;
+  const totalSpent = useMemo(() => data.reduce((sum, d) => sum + d.paid + d.pending, 0), [data]);
+  const totalPending = useMemo(() => data.reduce((sum, d) => sum + d.pending, 0), [data]);
+
+  // Escala "redonda": 4 intervalos com passo 1, 2, 2,5 ou 5 x 10^n
+  const { axisMax, step } = useMemo(() => {
+    const max = Math.max(...data.map((d) => d.paid + d.pending));
+    if (!(max > 0)) return { axisMax: 4, step: 1 };
+    const raw = max / 4;
+    const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+    const frac = raw / pow;
+    const unit = frac <= 1 ? 1 : frac <= 2 ? 2 : frac <= 2.5 ? 2.5 : frac <= 5 ? 5 : 10;
+    const st = unit * pow;
+    return { axisMax: st * 4, step: st };
   }, [data]);
 
-  const totalSpent = useMemo(() => {
-    return data.reduce((sum, d) => sum + d.value, 0);
-  }, [data]);
+  const compact = (num: number) => {
+    const comma = (value: string) => value.replace('.', ',');
+    if (num >= 1000000) return `R$ ${comma((num / 1000000).toFixed(1).replace('.0', ''))} mi`;
+    if (num >= 1000) return `R$ ${comma((num / 1000).toFixed(1).replace('.0', ''))} mil`;
+    return `R$ ${comma(num.toFixed(step < 1 || step % 1 !== 0 ? 2 : 0))}`;
+  };
+  const full = (num: number) => num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-  const chartHeight = 150;
-  const paddingVertical = 20;
-  const availableHeight = chartHeight - paddingVertical * 2;
-  const barWidth = period === 'ano' ? 14 : period === 'mes' ? 32 : 24;
-  const chartLeftMargin = 45;
-  const chartRightMargin = 10;
-  const SVG_WIDTH = 320;
-  const chartInnerWidth = SVG_WIDTH - chartLeftMargin - chartRightMargin;
+  const height = 220;
+  const top = 12;
+  const bottom = 28;
+  const left = 62;
+  const right = 8;
+  const width = Math.max(containerWidth, 240);
+  const plotH = height - top - bottom;
+  const section = (width - left - right) / data.length;
+  const barWidth = Math.min(section * 0.7, 64);
+  const yOf = (value: number) => top + plotH - (value / axisMax) * plotH;
+  const paidColor = colors.primary;
+  const pendingColor = colors.primary + '55';
 
-  const formatCompact = (num: number) => {
-    if (num >= 1000000) return `R$${(num / 1000000).toFixed(1).replace('.0', '')}M`;
-    if (num >= 1000) return `R$${(num / 1000).toFixed(1).replace('.0', '')}k`;
-    return `R$${num.toFixed(2)}`;
+  const roundedTop = (x: number, y: number, w: number, h: number, r: number) => {
+    const rr = Math.min(r, w / 2, h);
+    return `M${x},${y + h} L${x},${y + rr} Q${x},${y} ${x + rr},${y} L${x + w - rr},${y} Q${x + w},${y} ${x + w},${y + rr} L${x + w},${y + h} Z`;
   };
 
-  const svgToRealX = (svgX: number) => (svgX / SVG_WIDTH) * containerWidth;
+  const selected = selectedBar !== null ? data[selectedBar] : null;
 
   return (
-    <View
-      style={[styles.container, { backgroundColor: colors.card, borderColor: colors.border }]}
-      onLayout={(e) => setContainerWidth(e.nativeEvent.layout.width - 40)}
-    >
+    <View style={[styles.container, { backgroundColor: colors.card, borderColor: colors.border }]}>
       <Text style={[styles.title, { color: colors.foreground }]}>{title}</Text>
-
-      {selectedBar !== null && data[selectedBar] && (
-        <View style={[styles.badge, { backgroundColor: colors.primary + '18', borderColor: colors.primary + '40' }]}>
-          <Text style={[styles.badgeLabel, { color: colors.mutedForeground }]}>
-            {data[selectedBar].label}:
-          </Text>
-          <Text style={[styles.badgeValue, { color: colors.primary }]}>
-            {formatCompact(data[selectedBar].value)}
-          </Text>
-        </View>
-      )}
 
       {totalSpent === 0 ? (
         <View style={styles.emptyContainer}>
-          <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>Nenhum gasto neste periodo</Text>
+          <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>Nenhum gasto neste período</Text>
         </View>
       ) : (
-        <View style={styles.chartContainer}>
-          <Svg width="100%" height={chartHeight} viewBox={`0 0 ${SVG_WIDTH} ${chartHeight}`}>
-            {Array.from({ length: 5 }, (_, i) => {
-              const tickValue = Math.round((maxValue / 4) * i);
-              const yPos = paddingVertical + ((4 - i) * availableHeight) / 4;
-              return (
-                <React.Fragment key={i}>
-                  <SvgText x={chartLeftMargin - 8} y={yPos + 4} fontSize={10} fill={colors.mutedForeground} textAnchor="end">
-                    {formatCompact(tickValue)}
-                  </SvgText>
-                  <Line x1={chartLeftMargin} y1={yPos} x2={SVG_WIDTH - chartRightMargin} y2={yPos} stroke={colors.border} strokeWidth={1} strokeDasharray="4 4" opacity={0.5} />
-                </React.Fragment>
-              );
-            })}
-
-            {data.map((item, index) => {
-              const barHeight = (item.value / maxValue) * availableHeight;
-              const y = chartHeight - paddingVertical - barHeight;
-              const sectionWidth = chartInnerWidth / data.length;
-              const centerX = chartLeftMargin + (index + 0.5) * sectionWidth;
-              const isSelected = selectedBar === index;
-
-              return (
-                <G key={item.label}>
-                  <Rect x={centerX - barWidth / 2} y={paddingVertical} width={barWidth} height={availableHeight} rx={barWidth / 2} fill={colors.border} opacity={0.3} />
-                  {item.value > 0 && (
-                    <Rect x={centerX - barWidth / 2} y={y} width={barWidth} height={barHeight} rx={barWidth / 2} fill={colors.primary} opacity={isSelected ? 1 : 0.7} />
-                  )}
-                  <SvgText x={centerX} y={chartHeight - 2} fontSize="10" fill={isSelected ? colors.primary : colors.mutedForeground} fontWeight={isSelected ? 'bold' : 'normal'} textAnchor="middle">
-                    {item.label}
-                  </SvgText>
-                </G>
-              );
-            })}
-          </Svg>
-
-          <View style={[StyleSheet.absoluteFillObject, { flexDirection: 'row' }]}>
-            <View style={{ width: svgToRealX(chartLeftMargin) }} />
-            {data.map((item, index) => (
-              <TouchableOpacity
-                key={item.label}
-                accessibilityRole="button"
-                accessibilityLabel={`${item.label}: ${formatCompact(item.value)}`}
-                accessibilityState={{ selected: selectedBar === index }}
-                activeOpacity={0.6}
-                style={{ width: svgToRealX(chartInnerWidth / data.length), height: chartHeight }}
-                onPress={() => setSelectedBar(selectedBar === index ? null : index)}
-              />
-            ))}
+        <>
+          <View style={styles.legend}>
+            <View style={styles.legendItem}>
+              <View style={[styles.swatch, { backgroundColor: paidColor }]} />
+              <Text style={[styles.legendText, { color: colors.mutedForeground }]}>Gastos pagos</Text>
+            </View>
+            {totalPending > 0 && (
+              <View style={styles.legendItem}>
+                <View style={[styles.swatch, { backgroundColor: pendingColor }]} />
+                <Text style={[styles.legendText, { color: colors.mutedForeground }]}>Gastos a pagar</Text>
+              </View>
+            )}
           </View>
-        </View>
+
+          <View onLayout={(e) => setContainerWidth(e.nativeEvent.layout.width)} style={{ width: '100%' }}>
+            <Svg width={width} height={height}>
+              {Array.from({ length: 5 }, (_, i) => {
+                const value = step * i;
+                const y = yOf(value);
+                return (
+                  <React.Fragment key={i}>
+                    <Line x1={left} y1={y} x2={width - right} y2={y} stroke={colors.border} strokeWidth={1} opacity={i === 0 ? 1 : 0.7} />
+                    <SvgText fontFamily="sans-serif" x={left - 8} y={y + 4} fontSize={11} fontWeight="600" fill={colors.foreground} textAnchor="end">{compact(value)}</SvgText>
+                  </React.Fragment>
+                );
+              })}
+
+              {data.map((item, index) => {
+                const cx = left + (index + 0.5) * section;
+                const x = cx - barWidth / 2;
+                const isSelected = selectedBar === index;
+                const dim = selectedBar !== null && !isSelected ? 0.45 : 1;
+                const paidH = (item.paid / axisMax) * plotH;
+                const pendingH = (item.pending / axisMax) * plotH;
+                const baseY = top + plotH;
+                return (
+                  <G key={item.label} opacity={dim}>
+                    {item.paid > 0 && <Path d={item.pending > 0 ? `M${x},${baseY} L${x},${baseY - paidH} L${x + barWidth},${baseY - paidH} L${x + barWidth},${baseY} Z` : roundedTop(x, baseY - paidH, barWidth, paidH, 4)} fill={paidColor} />}
+                    {item.pending > 0 && <Path d={roundedTop(x, baseY - paidH - pendingH, barWidth, pendingH, 4)} fill={pendingColor} />}
+                    <SvgText fontFamily="sans-serif" x={cx} y={height - 8} fontSize={11} fontWeight={isSelected ? '700' : '500'} fill={isSelected ? colors.primary : colors.foreground} textAnchor="middle">{item.label}</SvgText>
+                  </G>
+                );
+              })}
+            </Svg>
+
+            <View style={[StyleSheet.absoluteFillObject, { flexDirection: 'row', paddingLeft: left, paddingRight: right }]}>
+              {data.map((item, index) => (
+                <TouchableOpacity
+                  key={item.label}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${item.label}: ${full(item.paid + item.pending)}`}
+                  accessibilityState={{ selected: selectedBar === index }}
+                  activeOpacity={0.6}
+                  style={{ flex: 1, height }}
+                  onPress={() => setSelectedBar(selectedBar === index ? null : index)}
+                />
+              ))}
+            </View>
+          </View>
+
+          {selected ? (
+            <>
+            <View style={[styles.detail, { backgroundColor: colors.primary + '14', borderColor: colors.primary + '40' }]}>
+              <Text style={[styles.detailTitle, { color: colors.foreground }]}>{selected.label}: {full(selected.paid + selected.pending)}</Text>
+              <Text style={[styles.detailText, { color: colors.mutedForeground }]}>Pagos {full(selected.paid)} · A pagar {full(selected.pending)}</Text>
+            </View>
+            <View style={[styles.list, { borderColor: colors.border }]}>
+              {[...selected.items].sort((a, b) => b.date.localeCompare(a.date)).map((tx, i) => (
+                <View key={tx.id} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.rowTitle, { color: colors.foreground }]} numberOfLines={1}>{tx.description}</Text>
+                    <Text style={[styles.rowMeta, { color: colors.mutedForeground }]} numberOfLines={1}>
+                      {financialDate(tx.date).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}{tx.tag ? ` · ${tx.tag}` : ''} · {tx.paid ? 'Pago' : 'A pagar'}
+                    </Text>
+                  </View>
+                  <Text style={[styles.rowAmount, { color: tx.paid ? colors.foreground : colors.mutedForeground }]}>{full(tx.amount)}</Text>
+                </View>
+              ))}
+            </View>
+            </>
+          ) : (
+            <View style={[styles.hint, { borderColor: colors.border }]}>
+              <Text style={[styles.hintText, { color: colors.mutedForeground }]}>Você pode clicar nas barras para ver os detalhes</Text>
+            </View>
+          )}
+        </>
       )}
     </View>
   );
@@ -174,10 +213,20 @@ export function PeriodBarChart({ transactions, period, refDate, title = 'Compara
 const styles = StyleSheet.create({
   container: { padding: 20, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, marginTop: 12 },
   title: { fontSize: 16, fontWeight: '700', marginBottom: 8 },
-  badge: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20, borderWidth: 1, marginBottom: 8 },
-  badgeLabel: { fontSize: 13, fontWeight: '500' },
-  badgeValue: { fontSize: 15, fontWeight: '700' },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16, marginBottom: 12 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  swatch: { width: 14, height: 14, borderRadius: 4 },
+  legendText: { fontSize: 13 },
+  list: { marginTop: 12, borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, paddingHorizontal: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  rowTitle: { fontSize: 14, fontWeight: '600' },
+  rowMeta: { fontSize: 12, marginTop: 2 },
+  rowAmount: { fontSize: 14, fontWeight: '700' },
+  detail: { alignSelf: 'center', alignItems: 'center', marginTop: 12, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 14, borderWidth: 1, gap: 2 },
+  detailTitle: { fontSize: 15, fontWeight: '700' },
+  detailText: { fontSize: 13 },
+  hint: { alignSelf: 'center', marginTop: 12, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 16, borderWidth: 1 },
+  hintText: { fontSize: 12 },
   emptyContainer: { alignItems: 'center', justifyContent: 'center', paddingVertical: 40 },
   emptyText: { fontSize: 14, fontWeight: '500' },
-  chartContainer: { marginTop: 16, width: '100%' },
 });

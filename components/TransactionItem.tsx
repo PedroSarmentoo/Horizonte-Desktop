@@ -92,6 +92,9 @@ export const TransactionItem = React.memo(({
       activeOpacity={0.7}
     >
       <Text style={[styles.colDate, { color: colors.mutedForeground }]}>{formatDateShort(transaction.date)}</Text>
+      <View accessible={false} importantForAccessibility="no-hide-descendants" style={[styles.avatar, { backgroundColor: tagColor + '26' }]}>
+        <Ionicons name={(tag?.icon as any) || (isTransfer ? 'swap-horizontal' : isReceita ? 'arrow-up' : 'receipt')} size={16} color={tagColor} />
+      </View>
       <View style={styles.colDesc}>
         <Text numberOfLines={1} ellipsizeMode="tail" style={[styles.txDesc, { color: colors.foreground }]}>{transaction.description}</Text>
         {transaction.isAdjustment && <Text style={[styles.txMetaText, { color: colors.mutedForeground }]}>Ajuste de saldo</Text>}
@@ -189,6 +192,7 @@ export const TransactionItem = React.memo(({
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 18, gap: 16, borderBottomWidth: StyleSheet.hairlineWidth },
   colDate: { width: 64, fontSize: 13 },
+  avatar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   colDesc: { flex: 3, minWidth: 0 },
   colAccount: { flex: 1.4, fontSize: 13, minWidth: 0 },
   colTag: { flex: 1, fontSize: 13, minWidth: 0 },

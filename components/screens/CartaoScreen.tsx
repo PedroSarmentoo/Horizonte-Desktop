@@ -124,7 +124,7 @@ export function CartaoScreen({ onSelectCard, initialCardId, viewStateRef, onMana
     </View>
     <View style={styles.wrap}>{button('Mês atual', () => setMonth(today.slice(0, 7)))}</View>
     <Text style={[styles.caption, muted]}>Competência de vencimento. Todos os cartões usam o mesmo mês.</Text>
-    <View style={[styles.card, surface]}>
+    <View style={[styles.card, surface, { borderTopWidth: 4, borderTopColor: colors.primary }]}>
       <Text style={[styles.title, text]}>{card?.name || 'Todos os cartões'}</Text>
       <Text style={muted}>Restante a pagar</Text><Text style={[styles.amount, text]}>{money(remaining)}</Text>
       <Text style={[styles.caption, muted]}>Total líquido: {money(total)} • Quitado: {money(settled)}</Text>
@@ -134,6 +134,7 @@ export function CartaoScreen({ onSelectCard, initialCardId, viewStateRef, onMana
       {card && <>
         <Text style={[styles.caption, muted]}>Compromissos registrados, com parcelas futuras: {money((ledger.debt.get(card.id) || 0) / 100)}</Text>
         <Text style={[styles.caption, muted]}>Crédito disponível para próximas faturas: {money((ledger.creditBalances.get(card.id) || 0) / 100)}</Text>
+        {!!card.creditLimit && (() => { const pct = Math.min(((ledger.debt.get(card.id) || 0) / 100) / card.creditLimit, 1); return <View accessible accessibilityLabel={`Limite comprometido: ${Math.round(pct * 100)}%`} style={[styles.track, { backgroundColor: colors.border }]}><View style={{ height: 8, borderRadius: 4, width: `${pct * 100}%`, backgroundColor: pct > 0.9 ? colors.destructive : colors.primary }} /></View>; })()}
         {card.creditLimit !== undefined && <Text style={[styles.caption, muted]}>Limite cadastrado: {money(card.creditLimit)} • Disponível estimado: {money(Math.max(0, card.creditLimit - (ledger.debt.get(card.id) || 0) / 100))}. Confira o limite efetivo no banco.</Text>}
       </>}
     </View>
@@ -187,7 +188,7 @@ export function CartaoScreen({ onSelectCard, initialCardId, viewStateRef, onMana
   </View>;
 }
 const styles = StyleSheet.create({
-    content: { padding: 16, paddingBottom: 32 }, section: { gap: 12, paddingBottom: 16 }, wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, chips: { gap: 8 }, chip: { padding: 12, minHeight: 48, borderWidth: 1, borderRadius: 16 },
+    track: { height: 8, borderRadius: 4, overflow: 'hidden' }, content: { padding: 16, paddingBottom: 32 }, section: { gap: 12, paddingBottom: 16 }, wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, chips: { gap: 8 }, chip: { padding: 12, minHeight: 48, borderWidth: 1, borderRadius: 16 },
     monthNav: { flexDirection: 'row', alignItems: 'center' }, iconButton: { padding: 12, minWidth: 48, minHeight: 48 }, title: { fontSize: 18, fontWeight: '700', flexShrink: 1 }, label: { fontSize: 15, fontWeight: '600' }, caption: { fontSize: 13, lineHeight: 20 },
     card: { padding: 18, gap: 10, borderWidth: StyleSheet.hairlineWidth, borderRadius: 18 }, amount: { fontSize: 30, fontWeight: '700', flexShrink: 1 }, button: { padding: 14, minHeight: 48, borderRadius: 12, borderWidth: 1, flexShrink: 1 }, input: { padding: 14, fontSize: 16, borderWidth: 1, borderRadius: 12 }, empty: { padding: 24 },
     overlay: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.6)' }, modal: { width: '100%', maxWidth: 560, maxHeight: '90%', padding: 20, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
