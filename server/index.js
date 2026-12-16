@@ -3,6 +3,9 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createStorage } = require('./storage');
+const { createCloud } = require('./cloud');
+
+const STARTUP_SYNC_WAIT_MS = 6000;
 
 const HOST = '127.0.0.1';
 const MAX_BODY = 50 * 1024 * 1024;
@@ -32,12 +35,22 @@ function serveStatic(staticDir, urlPath, res) {
 }
 
 /** Cria o servidor sem iniciá-lo. */
-function createServer({ dataDir, staticDir }) {
-  const storage = createStorage(dataDir);
+function createServer({ dataDir, staticDir, cloud = createCloud(dataDir) }) {
+  const storage = createStorage(dataDir, { cloud });
+  // Na abertura, baixa a nuvem; a primeira leitura espera um pouco para o app já ver os dados novos.
+  const startupSync = storage.sync();
+  const startupWait = Promise.race([startupSync, new Promise(r => setTimeout(r, STARTUP_SYNC_WAIT_MS).unref())]);
   return http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://localhost');
-      if (url.pathname === '/api/storage' && req.method === 'GET') return send(res, 200, storage.readAll());
+      if (url.pathname === '/api/storage' && req.method === 'GET') { await startupWait; return send(res, 200, storage.readAll()); }
+      if (url.pathname === '/api/cloud/status' && req.method === 'GET') return send(res, 200, storage.cloudStatus());
+      if (url.pathname === '/api/cloud/sync' && req.method === 'POST') {
+        let body = {};
+        try { body = JSON.parse((await readBody(req)) || '{}'); } catch (e) { if (e.status) throw e; return send(res, 400, { error: 'JSON inválido.' }); }
+        const policy = body.resolve === 'cloud' || body.resolve === 'local' ? body.resolve : undefined;
+        return send(res, 200, await storage.sync(policy));
+      }
       if (url.pathname === '/api/storage' && req.method === 'POST') {
         let change;
         try { change = JSON.parse(await readBody(req)); } catch (e) { if (e.status) throw e; return send(res, 400, { error: 'JSON inválido.' }); }
