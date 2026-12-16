@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, FlatList, ScrollView, Modal, Alert, Platform, TextInput, KeyboardAvoidingView } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, FlatList, ScrollView, Modal, Alert, Platform, TextInput, KeyboardAvoidingView, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/hooks/useTheme';
@@ -36,6 +36,8 @@ export function paymentDateFromText(text: string) {
 const message = (title: string, body: string) => Platform.OS === 'web' ? window.alert(`${title}\n${body}`) : Alert.alert(title, body);
 export function CartaoScreen({ onSelectCard, initialCardId, viewStateRef, onManageAccounts }: Props) {
     const { colors } = useTheme(), insets = useSafeAreaInsets();
+    const { width: winWidth, fontScale } = useWindowDimensions();
+    const wide = winWidth / fontScale >= 1100; // PC: resumo e faturas lado a lado
     const { accounts, transactions, financialIndex, today, payCreditCardInvoice, anticipateCreditCardPayment, deleteMultipleTransactions, reverseCardPayment } = useStoreContext();
     const cards = useMemo(() => accounts.filter(a => a.type === 'cartao_credito'), [accounts]);
     const initial = useRef(viewStateRef?.current);
@@ -124,6 +126,7 @@ export function CartaoScreen({ onSelectCard, initialCardId, viewStateRef, onMana
     </View>
     <View style={styles.wrap}>{button('Mês atual', () => setMonth(today.slice(0, 7)))}</View>
     <Text style={[styles.caption, muted]}>Competência de vencimento. Todos os cartões usam o mesmo mês.</Text>
+    <View style={wide && !card ? styles.split : styles.stack}><View style={wide && !card ? styles.splitMain : styles.stack}>
     <View style={[styles.card, surface, { borderTopWidth: 4, borderTopColor: colors.primary }]}>
       <Text style={[styles.title, text]}>{card?.name || 'Todos os cartões'}</Text>
       <Text style={muted}>Restante a pagar</Text><Text style={[styles.amount, text]}>{money(remaining)}</Text>
@@ -137,8 +140,9 @@ export function CartaoScreen({ onSelectCard, initialCardId, viewStateRef, onMana
         {!!card.creditLimit && (() => { const pct = Math.min(((ledger.debt.get(card.id) || 0) / 100) / card.creditLimit, 1); return <View accessible accessibilityLabel={`Limite comprometido: ${Math.round(pct * 100)}%`} style={[styles.track, { backgroundColor: colors.border }]}><View style={{ height: 8, borderRadius: 4, width: `${pct * 100}%`, backgroundColor: pct > 0.9 ? colors.destructive : colors.primary }} /></View>; })()}
         {card.creditLimit !== undefined && <Text style={[styles.caption, muted]}>Limite cadastrado: {money(card.creditLimit)} • Disponível estimado: {money(Math.max(0, card.creditLimit - (ledger.debt.get(card.id) || 0) / 100))}. Confira o limite efetivo no banco.</Text>}
       </>}
-    </View>
-    {!card && cards.map(c => { const invoice = ledger.invoices.get(`${c.id}:${month}`); return <TouchableOpacity key={c.id} accessibilityRole="button" accessibilityLabel={`Consultar fatura de ${c.name}`} onPress={() => setCardId(c.id)} style={[styles.card, surface]}><Text style={[styles.label, text]}>{c.name}</Text><Text style={text}>{money((invoice?.pending || 0) / 100)} • {invoiceStatus(invoice, today)}</Text><Text style={[styles.caption, muted]}>Vence em {formatDate(invoiceDates(month, c).due)}</Text></TouchableOpacity>; })}
+    </View></View>
+    <View style={wide && !card ? styles.splitSide : styles.stack}>{!card && cards.map(c => { const invoice = ledger.invoices.get(`${c.id}:${month}`); return <TouchableOpacity key={c.id} accessibilityRole="button" accessibilityLabel={`Consultar fatura de ${c.name}`} onPress={() => setCardId(c.id)} style={[styles.card, surface]}><Text style={[styles.label, text]}>{c.name}</Text><Text style={text}>{money((invoice?.pending || 0) / 100)} • {invoiceStatus(invoice, today)}</Text><Text style={[styles.caption, muted]}>Vence em {formatDate(invoiceDates(month, c).due)}</Text></TouchableOpacity>; })}
+    </View></View>
     {earlier.length > 0 && button(`Consultar ${earlier.length} fatura(s) anterior(es) pendente(s)`, () => setMonth(earlier[0].month))}
     {card && <>
       <View style={styles.wrap}>{button('Registrar pagamento', () => open('pay'), remaining <= 0 || banks.length === 0)}{button('Antecipar valor parcial', () => open('partial'), remaining <= 0 || banks.length === 0)}</View>
@@ -191,5 +195,6 @@ const styles = StyleSheet.create({
     track: { height: 8, borderRadius: 4, overflow: 'hidden' }, content: { padding: 16, paddingBottom: 32 }, section: { gap: 12, paddingBottom: 16 }, wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, chips: { gap: 8 }, chip: { padding: 12, minHeight: 48, borderWidth: 1, borderRadius: 16 },
     monthNav: { flexDirection: 'row', alignItems: 'center' }, iconButton: { padding: 12, minWidth: 48, minHeight: 48 }, title: { fontSize: 18, fontWeight: '700', flexShrink: 1 }, label: { fontSize: 15, fontWeight: '600' }, caption: { fontSize: 13, lineHeight: 20 },
     card: { padding: 18, gap: 10, borderWidth: StyleSheet.hairlineWidth, borderRadius: 18 }, amount: { fontSize: 30, fontWeight: '700', flexShrink: 1 }, button: { padding: 14, minHeight: 48, borderRadius: 12, borderWidth: 1, flexShrink: 1 }, input: { padding: 14, fontSize: 16, borderWidth: 1, borderRadius: 12 }, empty: { padding: 24 },
+    split: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' }, splitMain: { flex: 3, minWidth: 0, gap: 12 }, splitSide: { flex: 2, minWidth: 0, gap: 12 }, stack: { gap: 12 },
     overlay: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.6)' }, modal: { width: '100%', maxWidth: 560, maxHeight: '90%', padding: 20, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
 });

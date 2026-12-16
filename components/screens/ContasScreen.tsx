@@ -12,6 +12,7 @@ import {
   Platform,
   InteractionManager,
   KeyboardAvoidingView,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -70,6 +71,8 @@ export function ContasScreen() {
   const { colors } = useTheme();
   const { accounts, totalBalance, addAccount, updateAccount, deleteAccount, setPrimaryAccount } = useStoreContext();
   const insets = useSafeAreaInsets();
+  const { width: winWidth, fontScale } = useWindowDimensions();
+  const wide = winWidth / fontScale >= 1100; // PC: contas em grade de 3 colunas
 
   const [modalVisible, setModalVisible] = useState(false);
   const [editAccount, setEditAccount] = useState<Account | null>(null);
@@ -289,7 +292,7 @@ export function ContasScreen() {
         </View>
 
         {/* Accounts list */}
-        <View style={styles.accountsList}>
+        <View style={[styles.accountsList, wide && styles.accountsGrid]}>
           {accounts.length === 0 ? (
             <View style={[styles.emptyState, { borderColor: colors.border, backgroundColor: colors.card }]}>
               <Ionicons name='wallet-outline' size={32} color={colors.mutedForeground} />
@@ -301,8 +304,8 @@ export function ContasScreen() {
               ACCOUNT_TYPES.find((t) => t.value === acc.type)?.label ??
               acc.type;
             return (
+              <View key={acc.id} style={wide ? styles.accountCell : undefined}>
               <AccountItem
-                key={acc.id}
                 account={acc}
                 colors={colors}
                 typeLabel={typeLabel}
@@ -311,6 +314,7 @@ export function ContasScreen() {
                 onDelete={handleDelete}
                 onSetPrimary={handleSetPrimary}
               />
+              </View>
             );
           })}
         </View>
@@ -627,6 +631,8 @@ const styles = StyleSheet.create({
   },
   addBtnText: { color: '#FFF', fontSize: 14, fontWeight: '600' },
   accountsList: { gap: 10 },
+  accountsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 0, marginHorizontal: -6 },
+  accountCell: { width: '33.333%', minWidth: 300, padding: 6 },
   emptyState: { alignItems: 'center', borderWidth: 1, borderRadius: 16, padding: 28, gap: 8 },
   emptyTitle: { fontSize: 16, fontWeight: '700' },
   emptyText: { textAlign: 'center', fontSize: 13, lineHeight: 18 },

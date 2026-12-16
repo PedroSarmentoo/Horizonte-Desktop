@@ -2,7 +2,7 @@
   "expo": {
     "name": "Horizonte",
     "slug": "horizonte",
-    "version": "1.0.1",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "backgroundColor": "#121212",

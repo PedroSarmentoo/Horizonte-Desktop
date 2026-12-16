@@ -57,7 +57,8 @@ export default function AddTransactionScreen() {
   const [saving, setSaving] = useState(false);
   const initializedEdit = useRef<string>();
   const insets = useSafeAreaInsets();
-  const { height: screenHeight } = useWindowDimensions();
+  const { height: screenHeight, width: screenWidth, fontScale } = useWindowDimensions();
+  const wide = screenWidth / fontScale >= 1100; // PC: formulário em 2 colunas
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => savingRef.current);
     return () => subscription.remove();
@@ -453,7 +454,8 @@ export default function AddTransactionScreen() {
       </View>
 
       {hasAccounts ? (
-        <ScrollView pointerEvents={saving ? 'none' : 'auto'} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]} showsVerticalScrollIndicator={false}>
+        <ScrollView pointerEvents={saving ? 'none' : 'auto'} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, wide && styles.contentWide, { paddingBottom: insets.bottom + 24 }]} showsVerticalScrollIndicator={false}>
+          <View style={wide ? styles.formCol : styles.formStack}>
           <View style={styles.field}>
             <Text style={[styles.label, { color: colors.mutedForeground }]}>Conta de Origem</Text>
             {accounts.filter(a => a.type !== 'cartao_credito').length > 0 && (
@@ -601,7 +603,9 @@ export default function AddTransactionScreen() {
               ))}
             </View>
           </View>
+          </View>
 
+          <View style={wide ? styles.formCol : styles.formStack}>
           {projects.length > 0 && (
             <View style={styles.field}>
               <Text style={[styles.label, { color: colors.mutedForeground }]}>Projeto (Centro de Custo)</Text>
@@ -746,6 +750,7 @@ export default function AddTransactionScreen() {
               <Switch accessibilityLabel="Lançamento pago ou recebido" value={paid} onValueChange={setPaid} trackColor={{ false: colors.border, true: colors.primary }} />
             </View>
           )}
+          </View>
         </ScrollView>
       ) : (
         <View style={styles.emptyStateContainer}>
@@ -778,6 +783,9 @@ const styles = StyleSheet.create({
   saveBtn: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 },
   saveBtnText: { color: '#FFF', fontWeight: '600', fontSize: 14 },
   content: { padding: 20, gap: 20 },
+  contentWide: { flexDirection: 'row', alignItems: 'flex-start', gap: 40, padding: 28 },
+  formCol: { flex: 1, minWidth: 0, gap: 20 },
+  formStack: { gap: 20 },
   typeSelector: { flexDirection: 'row', borderRadius: 12, padding: 4, gap: 4 },
   typeBtn: { flex: 1, minHeight: 48, justifyContent: 'center', paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
   field: { gap: 6 },

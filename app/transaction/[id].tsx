@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   Alert,
   ScrollView,
+  useWindowDimensions,
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -33,6 +34,8 @@ export default function TransactionDetailScreen() {
   const { colors } = useTheme();
   const { transactions, accounts, projects, goals, deleteTransaction, loading } = useStoreContext();
   const insets = useSafeAreaInsets();
+  const { width: winWidth, fontScale } = useWindowDimensions();
+  const wide = winWidth / fontScale >= 1100; // PC: herói à esquerda, detalhes à direita
   
   const [recurrenceModalVisible, setRecurrenceModalVisible] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -138,7 +141,8 @@ export default function TransactionDetailScreen() {
         <View style={{ width: 24 }} />
       </View>
 
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
+      <ScrollView contentContainerStyle={[styles.content, wide && styles.contentWide, { paddingBottom: insets.bottom + 24 }]}>
+        <View style={wide ? styles.colLeft : undefined}>
         {/* Amount hero */}
         <View style={[
           styles.amountHero,
@@ -176,7 +180,8 @@ export default function TransactionDetailScreen() {
             </Text>
           </View>
         </View>
-
+        </View>
+        <View style={wide ? styles.colRight : { gap: 16 }}>
         {/* Details */}
         <View style={[styles.detailsCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <DetailRow label="Data" value={displayDate(transaction.date)} colors={colors} />
@@ -225,6 +230,7 @@ export default function TransactionDetailScreen() {
             <Text style={[styles.actionButtonText, { color: '#FFF' }]}>{deleting ? 'Excluindo...' : 'Excluir'}</Text>
           </TouchableOpacity>
         </View>
+        </View>
       </ScrollView>
 
       <RecurrenceActionModal
@@ -264,6 +270,9 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   content: { padding: 20, gap: 16 },
+  contentWide: { flexDirection: 'row', alignItems: 'flex-start', gap: 32, padding: 28 },
+  colLeft: { flex: 2, minWidth: 0 },
+  colRight: { flex: 3, minWidth: 0, gap: 16 },
   amountHero: {
     borderRadius: 20,
     padding: 24,

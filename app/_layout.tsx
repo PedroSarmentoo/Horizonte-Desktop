@@ -10,7 +10,7 @@ import { StoreProvider } from '@/context/StoreContext'
 import { ThemeProvider, useThemeContext } from '@/context/ThemeContext'
 
 // Suprime warning falso-positivo do Reanimated 3.16 com Switch nativo (bug conhecido)
-import { LogBox as RNLogBox, Text, View } from 'react-native'
+import { LogBox as RNLogBox, Text, View, useWindowDimensions } from 'react-native'
 import { loadServerStorage } from '@/lib/serverStorage'
 RNLogBox.ignoreLogs([
   "It looks like you might be using shared value's .value inside reanimated inline style",
@@ -19,6 +19,8 @@ RNLogBox.ignoreLogs([
 
 function AppContent() {
   const { isDark, colors } = useThemeContext()
+  const { width: winWidth, fontScale } = useWindowDimensions()
+  const formMaxWidth = winWidth / fontScale >= 1100 ? 1180 : 760 // PC: formulário em 2 colunas
 
   useEffect(() => {
     // Set the root view background color natively to prevent white flashes
@@ -49,7 +51,7 @@ function AppContent() {
           options={{ 
             presentation: 'modal', 
             animation: 'fade',
-            contentStyle: { backgroundColor: colors.background, width: '100%', maxWidth: 760, alignSelf: 'center' },
+            contentStyle: { backgroundColor: colors.background, width: '100%', maxWidth: formMaxWidth, alignSelf: 'center' },
             gestureEnabled: true,
             animationDuration: 250,
           }} 
@@ -59,7 +61,7 @@ function AppContent() {
           options={{ 
             presentation: 'modal', 
             animation: 'fade',
-            contentStyle: { backgroundColor: colors.background, width: '100%', maxWidth: 760, alignSelf: 'center' },
+            contentStyle: { backgroundColor: colors.background, width: '100%', maxWidth: formMaxWidth, alignSelf: 'center' },
             gestureEnabled: true,
             animationDuration: 250,
           }} 

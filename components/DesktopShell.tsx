@@ -20,7 +20,7 @@ export const SIDEBAR_ITEMS: { id: TabType; label: string; icon: string }[] = [
 /** Telas que pertencem a um item do menu mas não aparecem nele. */
 const PARENT: Partial<Record<TabType, TabType>> = { home_layout: 'menu', totais_layout: 'menu' }
 
-export const CONTENT_MAX_WIDTH = 1200
+export const CONTENT_MAX_WIDTH = 2000
 
 /**
  * Em telas largas o conteúdo fica limitado a CONTENT_MAX_WIDTH e centralizado, mas a barra de rolagem

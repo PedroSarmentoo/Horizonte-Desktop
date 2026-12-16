@@ -9,6 +9,7 @@ import {
   Alert,
   Platform,
   Modal,
+  useWindowDimensions,
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '@/hooks/useTheme'
@@ -21,6 +22,7 @@ import { TagManagementModal } from '../TagManagementModal'
 import { AdjustmentManagementModal } from '../AdjustmentManagementModal'
 import { createBackup, parseBackup } from '@/lib/backup'
 import { buildTransactionsCsv } from '@/lib/csvExport'
+import { version as appVersion } from '../../package.json'
 
 interface MenuItemProps {
   icon: string
@@ -72,6 +74,8 @@ interface MenuScreenProps {
 }
 
 export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavigateToMetas, onNavigateToHomeLayout, onNavigateToTotaisLayout }: MenuScreenProps) {
+  const { width: winWidth, fontScale } = useWindowDimensions()
+  const wide = winWidth / fontScale >= 1100 // PC: seções em 2 colunas
   const { colors, themeMode, setThemeMode, primaryColor, setPrimaryColor, reloadTheme } = useTheme()
   const { 
     accounts, 
@@ -324,11 +328,11 @@ export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavig
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, wide && styles.contentWide]}
       showsVerticalScrollIndicator={false}
     >
       {/* Stats */}
-      <View style={styles.statsRow}>
+      <View style={[styles.statsRow, wide && { width: '100%' }]}>
         <View style={[styles.statCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.statValue, { color: colors.foreground }]}>{accounts.length}</Text>
           <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Contas</Text>
@@ -340,6 +344,7 @@ export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavig
       </View>
 
       {/* Settings - Gerenciamento */}
+      <View style={wide ? styles.menuCol : styles.menuColNarrow}>
       <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>GERENCIAMENTO</Text>
       <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <MenuItem 
@@ -381,8 +386,10 @@ export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavig
           />
         </View>
       </View>
+      </View>
 
       {/* Settings - Aparência */}
+      <View style={wide ? styles.menuCol : styles.menuColNarrow}>
       <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>APARÊNCIA</Text>
       <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <MenuItem 
@@ -418,8 +425,10 @@ export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavig
           />
         </View>
       </View>
+      </View>
 
       {/* Dados e Backup (NOVA SESSÃO) */}
+      <View style={wide ? styles.menuCol : styles.menuColNarrow}>
       <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>BACKUP E EXPORTAÇÃO</Text>
       <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <MenuItem
@@ -451,8 +460,10 @@ export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavig
           />
         </View>
       </View>
+      </View>
 
       {/* Danger zone */}
+      <View style={wide ? styles.menuCol : styles.menuColNarrow}>
       <Text style={[styles.sectionTitle, { color: colors.destructive }]}>CORREÇÕES E ZONA DE RISCO</Text>
       <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <MenuItem
@@ -501,9 +512,10 @@ export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavig
           />
         </View>
       </View>
+      </View>
 
       <Text style={[styles.footer, { color: colors.mutedForeground }]}>
-        Horizonte · Gestão Financeira Pessoal
+        Horizonte · Gestão Financeira Pessoal · v{appVersion}
       </Text>
       <View style={{ height: 20 }} />
 
@@ -582,6 +594,9 @@ export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavig
 
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 32, gap: 8 },
+  contentWide: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: 16, rowGap: 8 },
+  menuColNarrow: { gap: 8 },
+  menuCol: { width: '49%', flexGrow: 1, gap: 8 },
   profileCard: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 16, borderWidth: 1, padding: 16, marginBottom: 8 },
   avatar: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#FFF', fontSize: 22, fontWeight: '700' },
