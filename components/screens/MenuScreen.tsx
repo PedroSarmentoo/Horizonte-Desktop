@@ -72,9 +72,10 @@ interface MenuScreenProps {
   onNavigateToMetas: () => void
   onNavigateToHomeLayout: () => void
   onNavigateToTotaisLayout: () => void
+  onNavigateToReceber?: () => void
 }
 
-export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavigateToMetas, onNavigateToHomeLayout, onNavigateToTotaisLayout }: MenuScreenProps) {
+export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavigateToMetas, onNavigateToHomeLayout, onNavigateToTotaisLayout, onNavigateToReceber }: MenuScreenProps) {
   const { width: winWidth, fontScale } = useWindowDimensions()
   const wide = winWidth / fontScale >= 1100 // PC: seções em 2 colunas
   const { colors, themeMode, setThemeMode, primaryColor, setPrimaryColor, reloadTheme } = useTheme()
@@ -350,11 +351,21 @@ export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavig
       <View style={wide ? styles.menuCol : styles.menuColNarrow}>
       <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>GERENCIAMENTO</Text>
       <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <MenuItem 
-          icon="wallet-outline" 
-          label="Gerenciar Contas" 
+        {onNavigateToReceber && (
+          <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}>
+            <MenuItem
+              icon="people-outline"
+              label="A receber"
+              onPress={onNavigateToReceber}
+              colors={colors}
+            />
+          </View>
+        )}
+        <MenuItem
+          icon="wallet-outline"
+          label="Gerenciar Contas"
           onPress={onNavigateToAccounts}
-          colors={colors} 
+          colors={colors}
         />
         <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
           <MenuItem

@@ -5,6 +5,9 @@ Regra: toda atualização entregue aumenta a versão em `package.json` (e `app.j
 - **Novidade** (tela, recurso, mudança visível): 1.0.0 → 1.1.0
 - **Mudança grande/incompatível**: 1.x → 2.0.0
 
+## 1.2.0 — 17/12/2026
+- Celular: a barra de baixo agora tem só Saldos, Cartões, Totais, Horizonte e Menu (sem rolagem). A receber, Contas, Projetos e Metas ficam dentro do Menu.
+
 ## 1.1.0 — 17/12/2026
 - App de celular (APK): mesmos dados do PC, guardados no aparelho (funciona sem internet) e sincronizados com a nuvem. Entre em Menu → Sincronizar com o PC, com a mesma conta do PC. Alterações feitas nos dois lados em um mesmo item viram conflito e você escolhe qual manter.
 - Celular: navegação por barra de abas na parte de baixo e botão flutuante de novo lançamento.

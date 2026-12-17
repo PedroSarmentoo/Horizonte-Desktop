@@ -20,6 +20,9 @@ export const SIDEBAR_ITEMS: { id: TabType; label: string; icon: string }[] = [
 
 /** Telas que pertencem a um item do menu mas não aparecem nele. */
 const PARENT: Partial<Record<TabType, TabType>> = { home_layout: 'menu', totais_layout: 'menu' }
+/** Abas da barra inferior no celular; as demais telas ficam dentro do Menu. */
+const COMPACT_TABS: TabType[] = ['saldos', 'cartao', 'totais', 'horizonte', 'menu']
+const COMPACT_PARENT: Partial<Record<TabType, TabType>> = { receber: 'menu', contas: 'menu', projetos: 'menu', metas: 'menu' }
 
 export const CONTENT_MAX_WIDTH = 2000
 /** Abaixo desta largura (celular) o menu lateral vira uma barra de abas na parte de baixo. */
@@ -71,7 +74,7 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
   const { colors } = useTheme()
   const { width, fontScale } = useWindowDimensions()
   const compact = width / fontScale < COMPACT_WIDTH
-  const selected = PARENT[activeTab] || activeTab
+  const selected = PARENT[activeTab] || (compact ? COMPACT_PARENT[activeTab] : undefined) || activeTab
 
   useEffect(() => {
     if (typeof document === 'undefined') return
@@ -104,8 +107,8 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
           <Ionicons name="add" size={28} color="#FFF" />
         </TouchableOpacity>
         <View style={[styles.tabBar, { backgroundColor: colors.card, borderTopColor: colors.border }]} accessibilityRole="tablist">
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabBarContent}>
-            {SIDEBAR_ITEMS.map(item => {
+          <View style={styles.tabBarContent}>
+            {SIDEBAR_ITEMS.filter(item => COMPACT_TABS.includes(item.id)).map(item => {
               const active = selected === item.id
               return (
                 <TouchableOpacity
@@ -122,7 +125,7 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
                 </TouchableOpacity>
               )
             })}
-          </ScrollView>
+          </View>
         </View>
       </View>
     )
@@ -179,8 +182,8 @@ const styles = StyleSheet.create({
   compactRoot: { flex: 1 },
   fab: { position: 'absolute', right: 16, bottom: 78, width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', elevation: 6, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 3 } },
   tabBar: { borderTopWidth: StyleSheet.hairlineWidth },
-  tabBarContent: { paddingHorizontal: 4 },
-  tab: { alignItems: 'center', justifyContent: 'center', minWidth: 72, minHeight: 56, paddingVertical: 6, paddingHorizontal: 8, gap: 2 },
+  tabBarContent: { flexDirection: 'row' },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 56, paddingVertical: 6, paddingHorizontal: 2, gap: 2 },
   tabLabel: { fontSize: 11 },
   sidebar: { width: 232, borderRightWidth: StyleSheet.hairlineWidth, paddingVertical: 20, paddingHorizontal: 14 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6, marginBottom: 20 },

@@ -13,10 +13,13 @@ const setup = (activeTab: any = 'saldos') => {
 };
 
 it('mostra todos os itens do menu lateral e o conteúdo', () => {
+  jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({ width: 1280, height: 800, scale: 1, fontScale: 1 });
   const { ui } = setup();
   for (const item of SIDEBAR_ITEMS) expect(ui.getByLabelText(item.label)).toBeTruthy();
   expect(ui.getByText('conteúdo')).toBeTruthy();
 });
+
+afterEach(() => jest.restoreAllMocks());
 
 it('troca de aba ao tocar em um item', () => {
   const { ui, onTabChange } = setup();
@@ -53,7 +56,8 @@ describe('layout de celular', () => {
   it('abaixo de 700 px mostra barra de abas, mantém navegação e novo lançamento', () => {
     jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({ width: 390, height: 800, scale: 2, fontScale: 1 });
     const { ui, onTabChange, onAddClick } = setup();
-    for (const item of SIDEBAR_ITEMS) expect(ui.getByLabelText(item.label)).toBeTruthy();
+    for (const label of ['Saldos', 'Cartões', 'Totais', 'Horizonte', 'Menu']) expect(ui.getByLabelText(label)).toBeTruthy();
+    for (const label of ['A receber', 'Contas', 'Projetos', 'Metas']) expect(ui.queryByLabelText(label)).toBeNull();
     fireEvent.press(ui.getByLabelText('Menu'));
     expect(onTabChange).toHaveBeenCalledWith('menu');
     fireEvent.press(ui.getByLabelText('Novo lançamento'));

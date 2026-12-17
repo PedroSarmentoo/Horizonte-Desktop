@@ -95,6 +95,7 @@ export default function HomePage() {
             onNavigateToAccounts={() => setActiveTab('contas')} 
             onNavigateToProjects={() => setActiveTab('projetos')}
             onNavigateToMetas={() => setActiveTab('metas')}
+            onNavigateToReceber={() => setActiveTab('receber')}
             onNavigateToHomeLayout={() => setActiveTab('home_layout')}
             onNavigateToTotaisLayout={() => setActiveTab('totais_layout')}
           />
