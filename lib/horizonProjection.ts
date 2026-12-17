@@ -83,8 +83,9 @@ export function buildHorizonProjection(input: HorizonProjectionInput) {
   let openingBalance = selectedAccounts.reduce((sum, account) => sum + account.balance, 0);
   for (const tx of input.transactions) {
     if (!tx.paid || tx.paymentMethod === 'credito') continue;
-    const date = originalDay(tx);
-    if (date >= start && date <= today) openingBalance -= cashDelta(tx, active);
+    // O saldo da conta conta o dia inteiro de hoje; compare por dia, não pelo horário (ajustes têm hora).
+    const day = dayKey(originalDay(tx));
+    if (day >= dayKey(start) && day <= dayKey(today)) openingBalance -= cashDelta(tx, active);
   }
 
   for (const tx of input.transactions) {

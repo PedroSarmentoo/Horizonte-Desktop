@@ -5,6 +5,29 @@ Regra: toda atualização entregue aumenta a versão em `package.json` (e `app.j
 - **Novidade** (tela, recurso, mudança visível): 1.0.0 → 1.1.0
 - **Mudança grande/incompatível**: 1.x → 2.0.0
 
+## 1.1.0 — 17/12/2026
+- App de celular (APK): mesmos dados do PC, guardados no aparelho (funciona sem internet) e sincronizados com a nuvem. Entre em Menu → Sincronizar com o PC, com a mesma conta do PC. Alterações feitas nos dois lados em um mesmo item viram conflito e você escolhe qual manter.
+- Celular: navegação por barra de abas na parte de baixo e botão flutuante de novo lançamento.
+- PC: botão "Atualizar dados" no menu lateral baixa o que veio do celular e recarrega a tela.
+- Saldos: o botão Confirmar (e o Excluir) agora abre a confirmação no PC; antes não fazia nada na versão web.
+- O app de celular não usa nem pede permissão de notificações.
+
+## 1.0.5 — 16/12/2026
+- Horizonte: corrigido o saldo projetado, que somava duas vezes um "Ajuste de Saldo" feito à tarde no dia de hoje.
+
+## 1.0.4 — 16/12/2026
+- Saldos: "Todas as despesas" fica alinhado à direita do card de saldo.
+- Cartões: botão "Marcar fatura como paga (sem descontar da conta)" (antes "Registrar pagamento feito fora do app"), com explicação mais clara.
+
+## 1.0.3 — 16/12/2026
+- Saldos: botões "Filtros" e "Confirmar" agora têm corpo de botão (borda e fundo), em vez de só texto.
+
+## 1.0.2 — 16/12/2026
+- Saldos: "Todas as despesas" no card de saldo ficava no meio do card; agora fica logo ao lado de "Receitas realizadas".
+
+## 1.0.1 — 16/12/2026
+- Saldos: legenda dos cartões "Fatura aberta registrada" virou "Fatura a pagar".
+
 ## 1.0.0 — 16/12/2026
 Primeira versão estável.
 - Telas: Saldos, A receber, Cartões, Totais, Horizonte, Contas, Projetos, Metas e Menu.

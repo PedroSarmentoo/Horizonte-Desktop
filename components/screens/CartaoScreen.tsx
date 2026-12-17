@@ -146,7 +146,7 @@ export function CartaoScreen({ onSelectCard, initialCardId, viewStateRef, onMana
     {earlier.length > 0 && button(`Consultar ${earlier.length} fatura(s) anterior(es) pendente(s)`, () => setMonth(earlier[0].month))}
     {card && <>
       <View style={styles.wrap}>{button('Registrar pagamento', () => open('pay'), remaining <= 0 || banks.length === 0)}{button('Antecipar valor parcial', () => open('partial'), remaining <= 0 || banks.length === 0)}</View>
-      {button('Registrar pagamento feito fora do app', () => open('mark'), remaining <= 0 && applied <= 0)}
+      {button('Marcar fatura como paga (sem descontar da conta)', () => open('mark'), remaining <= 0 && applied <= 0)}
       {banks.length === 0 && <Text style={muted}>Cadastre uma conta para registrar saída de dinheiro.</Text>}
     </>}
     {card && payments.map((p, i) => <View key={p.id} style={[styles.card, surface]}><Text style={text}>Pagamento {i + 1} • {formatDate(p.date)} • {p.amount === undefined ? 'Sem débito em conta' : money(p.amount)}</Text>{button('Cancelar pagamento ' + (i + 1), () => { setReverseId(p.id); open('reverse'); })}</View>)}
@@ -162,7 +162,7 @@ export function CartaoScreen({ onSelectCard, initialCardId, viewStateRef, onMana
       <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={[styles.modal, surface, { paddingBottom: Math.max(16, insets.bottom + 12) }]}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.section}>
-            <Text accessibilityRole="header" style={[styles.title, text]}>{mode === 'month' ? 'Escolher competência' : mode === 'reverse' ? 'Cancelar pagamento' : mode === 'delete' ? 'Excluir lançamentos' : mode === 'partial' ? 'Antecipação parcial' : mode === 'mark' ? 'Pagamento feito fora do app' : 'Registrar pagamento'}</Text>
+            <Text accessibilityRole="header" style={[styles.title, text]}>{mode === 'month' ? 'Escolher competência' : mode === 'reverse' ? 'Cancelar pagamento' : mode === 'delete' ? 'Excluir lançamentos' : mode === 'partial' ? 'Antecipação parcial' : mode === 'mark' ? 'Marcar fatura como paga' : 'Registrar pagamento'}</Text>
             <Text style={[styles.caption, muted]}>{card?.name} • {labelMonth(month)}</Text>
             {mode === 'month' ? <>
               <Text style={text}>Mês e ano do vencimento (MM/AAAA)</Text>
@@ -177,7 +177,7 @@ export function CartaoScreen({ onSelectCard, initialCardId, viewStateRef, onMana
               {button('Excluir também as famílias', () => void run('family'), busy)}
             </> : <>
               <Text style={[styles.caption, text]}>Restante desta fatura: {money(remaining)}.</Text>
-              {mode === 'mark' && <Text style={text}>Marca os itens como pagos e remove a dívida das projeções. Não altera o saldo de nenhuma conta. Use quando o pagamento já ocorreu e não deve gerar outra saída.</Text>}
+              {mode === 'mark' && <Text style={text}>Marca a fatura como paga e remove a dívida das projeções. Não cria lançamento e não desconta nada do saldo das contas. Use quando o pagamento já aconteceu fora do app ou já está lançado.</Text>}
               {mode === 'partial' && <><Text style={text}>Valor em reais (ex.: 1.234,56), até o restante desta fatura.</Text><TextInput accessibilityLabel="Valor a antecipar" keyboardType="decimal-pad" value={amount} onChangeText={setAmount} placeholder="0,00" placeholderTextColor={colors.mutedForeground} style={[styles.input, surface, text]}/></>}
               <Text style={text}>Data real do pagamento (até hoje)</Text><TextInput accessibilityLabel="Data do pagamento" value={date} onChangeText={setDate} placeholder="DD/MM/AAAA" keyboardType="numbers-and-punctuation" style={[styles.input, surface, text]}/>
               {mode !== 'mark' && <><Text style={[styles.label, text]}>Debitar de</Text>{banks.map(a => chip(a.name, sourceId === a.id, () => setSourceId(a.id)))}</>}

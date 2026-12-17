@@ -19,6 +19,7 @@ import * as Sharing from 'expo-sharing'
 import * as DocumentPicker from 'expo-document-picker'
 import { PRIMARY_COLORS } from '@/constants/theme'
 import { TagManagementModal } from '../TagManagementModal'
+import { CloudSyncPanel } from '../CloudSyncPanel'
 import { AdjustmentManagementModal } from '../AdjustmentManagementModal'
 import { createBackup, parseBackup } from '@/lib/backup'
 import { buildTransactionsCsv } from '@/lib/csvExport'
@@ -342,6 +343,8 @@ export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavig
           <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Lançamentos</Text>
         </View>
       </View>
+
+      {Platform.OS !== 'web' && <CloudSyncPanel />}
 
       {/* Settings - Gerenciamento */}
       <View style={wide ? styles.menuCol : styles.menuColNarrow}>

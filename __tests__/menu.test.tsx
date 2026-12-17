@@ -3,6 +3,8 @@ import { Alert, Platform } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { MenuScreen } from '../components/screens/MenuScreen';
 
+jest.mock('../lib/cloudBridge', () => ({ cloudBridge: null }));
+
 let mockStore: any;
 const mockTheme: any = { colors: require('../constants/theme').Colors.light, themeMode: 'system', primaryColor: '#007AFF', setThemeMode: jest.fn(), setPrimaryColor: jest.fn(), reloadTheme: jest.fn() };
 const mockPicker = { getDocumentAsync: jest.fn() };

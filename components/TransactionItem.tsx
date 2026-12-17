@@ -106,8 +106,8 @@ export const TransactionItem = React.memo(({
       <View style={styles.colStatus}>
         <Text style={[styles.txMetaText, { color: effectiveStatus === 'vencido' ? colors.destructive : colors.mutedForeground }]}>{statusLabel}</Text>
         {onConfirm && !transaction.paid && transaction.paymentMethod !== 'credito' && (
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Confirmar ${isReceita ? 'recebimento' : 'pagamento'} de ${transaction.description}`} onPress={(event) => { event.stopPropagation(); onConfirm(transaction); }} style={{ paddingVertical: 4, paddingHorizontal: 6 }}>
-            <Text style={{ color: colors.foreground, textDecorationLine: 'underline', fontSize: 12 }}>Confirmar</Text>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Confirmar ${isReceita ? 'recebimento' : 'pagamento'} de ${transaction.description}`} onPress={(event) => { event.stopPropagation(); onConfirm(transaction); }} style={{ paddingVertical: 5, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.primary + '1A', alignItems: 'center' }}>
+            <Text style={{ color: colors.primary, fontWeight: '600', fontSize: 12 }}>Confirmar</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -166,8 +166,8 @@ export const TransactionItem = React.memo(({
           {`${sign}${formatCurrency(transaction.amount)}`}
         </Text>
         {onConfirm && !transaction.paid && transaction.paymentMethod !== 'credito' && (
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Confirmar ${isReceita ? 'recebimento' : 'pagamento'} de ${transaction.description}`} onPress={(event) => { event.stopPropagation(); onConfirm(transaction); }} style={{ paddingVertical: 10, paddingHorizontal: 4 }}>
-            <Text style={{ color: colors.foreground, textDecorationLine: 'underline', fontSize: 12 }}>Confirmar</Text>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Confirmar ${isReceita ? 'recebimento' : 'pagamento'} de ${transaction.description}`} onPress={(event) => { event.stopPropagation(); onConfirm(transaction); }} style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.primary + '1A', alignItems: 'center' }}>
+            <Text style={{ color: colors.primary, fontWeight: '600', fontSize: 12 }}>Confirmar</Text>
           </TouchableOpacity>
         )}
       </View>

@@ -1,9 +1,10 @@
 // components/DesktopShell.tsx — navegação lateral e área de conteúdo para uso no PC
 import React, { useEffect } from 'react'
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native'
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Platform, useWindowDimensions } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { TabType } from '@/constants/types'
 import { useTheme } from '@/hooks/useTheme'
+import { SyncButton } from './SyncButton'
 
 export const SIDEBAR_ITEMS: { id: TabType; label: string; icon: string }[] = [
   { id: 'saldos', label: 'Saldos', icon: 'wallet-outline' },
@@ -21,6 +22,8 @@ export const SIDEBAR_ITEMS: { id: TabType; label: string; icon: string }[] = [
 const PARENT: Partial<Record<TabType, TabType>> = { home_layout: 'menu', totais_layout: 'menu' }
 
 export const CONTENT_MAX_WIDTH = 2000
+/** Abaixo desta largura (celular) o menu lateral vira uma barra de abas na parte de baixo. */
+export const COMPACT_WIDTH = 700
 
 /**
  * Em telas largas o conteúdo fica limitado a CONTENT_MAX_WIDTH e centralizado, mas a barra de rolagem
@@ -66,6 +69,8 @@ function isTyping(target: EventTarget | null) {
 
 export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: Props) {
   const { colors } = useTheme()
+  const { width, fontScale } = useWindowDimensions()
+  const compact = width / fontScale < COMPACT_WIDTH
   const selected = PARENT[activeTab] || activeTab
 
   useEffect(() => {
@@ -84,6 +89,44 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onAddClick])
+
+  if (compact) {
+    return (
+      <View style={[styles.compactRoot, { backgroundColor: colors.background }]}>
+        <View style={styles.page}>{children}</View>
+        <TouchableOpacity
+          style={[styles.fab, { backgroundColor: colors.primary }]}
+          onPress={onAddClick}
+          accessibilityRole="button"
+          accessibilityLabel="Novo lançamento"
+          activeOpacity={0.85}
+        >
+          <Ionicons name="add" size={28} color="#FFF" />
+        </TouchableOpacity>
+        <View style={[styles.tabBar, { backgroundColor: colors.card, borderTopColor: colors.border }]} accessibilityRole="tablist">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabBarContent}>
+            {SIDEBAR_ITEMS.map(item => {
+              const active = selected === item.id
+              return (
+                <TouchableOpacity
+                  key={item.id}
+                  style={styles.tab}
+                  onPress={() => onTabChange(item.id)}
+                  accessibilityRole="tab"
+                  accessibilityLabel={item.label}
+                  accessibilityState={{ selected: active }}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name={item.icon as any} size={22} color={active ? colors.primary : colors.mutedForeground} />
+                  <Text style={[styles.tabLabel, { color: active ? colors.primary : colors.mutedForeground, fontWeight: active ? '700' : '500' }]}>{item.label}</Text>
+                </TouchableOpacity>
+              )
+            })}
+          </ScrollView>
+        </View>
+      </View>
+    )
+  }
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -122,6 +165,7 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
             )
           })}
         </ScrollView>
+        {Platform.OS === 'web' && <SyncButton />}
       </View>
       <View style={styles.main}>
         <View nativeID="shell-page" style={styles.page}>{children}</View>
@@ -132,6 +176,12 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
 
 const styles = StyleSheet.create({
   root: { flex: 1, flexDirection: 'row' },
+  compactRoot: { flex: 1 },
+  fab: { position: 'absolute', right: 16, bottom: 78, width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', elevation: 6, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 3 } },
+  tabBar: { borderTopWidth: StyleSheet.hairlineWidth },
+  tabBarContent: { paddingHorizontal: 4 },
+  tab: { alignItems: 'center', justifyContent: 'center', minWidth: 72, minHeight: 56, paddingVertical: 6, paddingHorizontal: 8, gap: 2 },
+  tabLabel: { fontSize: 11 },
   sidebar: { width: 232, borderRightWidth: StyleSheet.hairlineWidth, paddingVertical: 20, paddingHorizontal: 14 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6, marginBottom: 20 },
   logo: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },

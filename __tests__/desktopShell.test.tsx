@@ -47,3 +47,17 @@ it('botão e atalho N abrem novo lançamento; N é ignorado ao digitar em campo'
   expect(onAddClick).toHaveBeenCalledTimes(2);
   delete w.addEventListener; delete w.removeEventListener;
 });
+
+describe('layout de celular', () => {
+  afterEach(() => jest.restoreAllMocks());
+  it('abaixo de 700 px mostra barra de abas, mantém navegação e novo lançamento', () => {
+    jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({ width: 390, height: 800, scale: 2, fontScale: 1 });
+    const { ui, onTabChange, onAddClick } = setup();
+    for (const item of SIDEBAR_ITEMS) expect(ui.getByLabelText(item.label)).toBeTruthy();
+    fireEvent.press(ui.getByLabelText('Menu'));
+    expect(onTabChange).toHaveBeenCalledWith('menu');
+    fireEvent.press(ui.getByLabelText('Novo lançamento'));
+    expect(onAddClick).toHaveBeenCalledTimes(1);
+    expect(ui.queryByLabelText('Atualizar dados')).toBeNull();
+  });
+});

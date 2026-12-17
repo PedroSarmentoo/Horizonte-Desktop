@@ -1072,6 +1072,7 @@ export function useStore() {
     financialIndex,
     today,
     restoreBackup,
+    reloadData: loadData,
     transactions,
     accounts,
     projects,

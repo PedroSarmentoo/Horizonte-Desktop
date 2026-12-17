@@ -10,8 +10,10 @@ import { StoreProvider } from '@/context/StoreContext'
 import { ThemeProvider, useThemeContext } from '@/context/ThemeContext'
 
 // Suprime warning falso-positivo do Reanimated 3.16 com Switch nativo (bug conhecido)
-import { LogBox as RNLogBox, Text, View, useWindowDimensions } from 'react-native'
+import { LogBox as RNLogBox, Platform, Text, View, useWindowDimensions } from 'react-native'
 import { loadServerStorage } from '@/lib/serverStorage'
+import { cloudBridge } from '@/lib/cloudBridge'
+import { useStoreContext } from '@/context/StoreContext'
 RNLogBox.ignoreLogs([
   "It looks like you might be using shared value's .value inside reanimated inline style",
 ])
@@ -21,6 +23,10 @@ function AppContent() {
   const { isDark, colors } = useThemeContext()
   const { width: winWidth, fontScale } = useWindowDimensions()
   const formMaxWidth = winWidth / fontScale >= 1100 ? 1180 : 760 // PC: formulário em 2 colunas
+
+  // Celular: quando a nuvem traz dados novos, a loja recarrega do armazenamento.
+  const { reloadData } = useStoreContext()
+  useEffect(() => cloudBridge?.sync.onRemoteChange(() => { void reloadData() }), [reloadData])
 
   useEffect(() => {
     // Set the root view background color natively to prevent white flashes
@@ -75,7 +81,9 @@ function AppContent() {
 function StorageGate({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<'loading' | 'ready' | string>('loading')
   useEffect(() => {
-    loadServerStorage().then(() => setState('ready'), (e) => setState(String(e?.message || e)))
+    // PC: dados vêm do servidor local. Celular: armazenamento nativo, com sincronização ao abrir.
+    const load = Platform.OS === 'web' ? loadServerStorage() : (cloudBridge ? cloudBridge.start() : Promise.resolve())
+    load.then(() => setState('ready'), (e) => setState(String(e?.message || e)))
   }, [])
   if (state === 'ready') return <>{children}</>
   return (

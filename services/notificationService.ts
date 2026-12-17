@@ -1,8 +1,7 @@
-import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Versões anteriores agendavam lembretes locais diários. O app não envia mais
-// notificações; esta limpeza remove o que ficou agendado no aparelho.
+// notificações e o app não usa mais a biblioteca; esta limpeza só apaga os dados antigos.
 const LEGACY_KEYS = [
   '@horizonte_daily_reminder_id',
   '@horizonte_expense_reminder_id',
@@ -11,7 +10,6 @@ const LEGACY_KEYS = [
 ];
 
 export async function cancelLegacyReminders() {
-  await Notifications.cancelAllScheduledNotificationsAsync();
   // Também apaga dados da antiga importação de compras por notificações.
   const keys = (await AsyncStorage.getAllKeys()).filter(key => key.startsWith('@horizonte:purchase_'));
   await AsyncStorage.multiRemove([...LEGACY_KEYS, ...keys]);

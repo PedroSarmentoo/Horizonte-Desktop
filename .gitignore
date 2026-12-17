@@ -58,3 +58,6 @@ dist-web/
 
 # Instalador Electron
 dist-electron/
+
+# APKs gerados
+*.apk

@@ -72,7 +72,7 @@ it('explica pagamento externo e mantém valores visíveis', () => {
     expect(s.getByLabelText(`Compra, Previsto, -${formatCurrency(100)}`)).toBeTruthy();
     expect(s.queryByText('Ocultar valores')).toBeNull();
     expect(s.queryByText('Mostrar valores')).toBeNull();
-    fireEvent.press(s.getByText('Registrar pagamento feito fora do app'));
+    fireEvent.press(s.getByText('Marcar fatura como paga (sem descontar da conta)'));
     expect(s.getByText(/remove a dívida das projeções/)).toBeTruthy();
 });
 it('oferece cancelamento claro para reabrir uma fatura paga por engano', async () => {

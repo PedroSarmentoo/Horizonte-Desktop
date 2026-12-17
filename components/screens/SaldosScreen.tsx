@@ -47,7 +47,7 @@ const OverviewSections = React.memo(function OverviewSections({ sections, index,
         <Text style={[styles.caption, muted]}>Resumo de {monthLabel(month)}</Text>
         <View style={styles.stats}>
           <View style={[styles.stat, width / fontScale < 340 && { flexBasis: '100%' }]}><Text style={[styles.caption, muted]}>Receitas realizadas</Text><Text style={[styles.value, text]}>{money(summary.income)}</Text></View>
-          <View style={[styles.stat, width / fontScale < 340 && { flexBasis: '100%' }]}><Text style={[styles.caption, muted]}>Todas as despesas</Text><Text style={[styles.value, text]}>{money(totalExpenses)}</Text></View>
+          <View style={[styles.stat, width / fontScale < 340 ? { flexBasis: '100%' } : { alignItems: 'flex-end' }]}><Text style={[styles.caption, muted]}>Todas as despesas</Text><Text style={[styles.value, text]}>{money(totalExpenses)}</Text></View>
         </View>
       </View>;
       if (section.id === 'accounts') return <View key={section.id} style={[styles.section, { marginTop: 20 }]}>
@@ -61,7 +61,7 @@ const OverviewSections = React.memo(function OverviewSections({ sections, index,
               <Text style={[styles.label, text]}>{account.name}</Text>
               {card && <Text style={[styles.caption, muted]}>Cartão de crédito</Text>}
               <Text style={[styles.value, text]}>{money(card ? index.openInvoiceTotals.get(account.id) || 0 : index.balances.get(account.id) || 0)}</Text>
-              <Text style={[styles.caption, muted]}>{card ? 'Fatura aberta registrada' : 'Saldo realizado hoje'}</Text>
+              <Text style={[styles.caption, muted]}>{card ? 'Fatura a pagar' : 'Saldo realizado hoje'}</Text>
               {card && <Text style={[styles.caption, muted]}>Total a pagar, com parcelas: {money(index.cardDebt.get(account.id) || 0)}</Text>}
             </TouchableOpacity>;
             };
@@ -159,26 +159,27 @@ export function SaldosScreen({ viewStateRef, onNavigate }: Props) {
   }, [onNavigate, today]);
   const remove = useCallback(async (id: string, mode: 'single' | 'future' | 'all') => {
     try { await deleteTransaction(id, mode); }
-    catch { Alert.alert('Erro', 'Não foi possível excluir o lançamento. Tente novamente.'); }
+    catch { if (Platform.OS === 'web') window.alert('Não foi possível excluir o lançamento. Tente novamente.'); else Alert.alert('Erro', 'Não foi possível excluir o lançamento. Tente novamente.'); }
   }, [deleteTransaction]);
   const promptDelete = useCallback((id: string) => {
     closeRow();
     const tx = transactions.find(t => t.id === id);
     if (!tx) return;
     if (tx.groupId) setDeleteFamilyId(id);
+    else if (Platform.OS === 'web') { if (window.confirm('Deseja excluir este lançamento?')) void remove(id, 'single'); }
     else Alert.alert('Excluir lançamento', 'Deseja excluir este lançamento?', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Excluir', style: 'destructive', onPress: () => { void remove(id, 'single'); } }]);
   }, [transactions, closeRow, remove]);
   const confirmPayment = useCallback((tx: Transaction) => {
     if (busyId) return;
-    Alert.alert('Confirmar realização', 'O pagamento ou recebimento já aconteceu? A data será atualizada para hoje.', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Confirmar', onPress: async () => {
-        setBusyId(tx.id);
-        try { await updateTransaction({ ...tx, paid: true, date: today }, 'single'); }
-        catch { Alert.alert('Erro', 'Não foi possível confirmar o lançamento. Tente novamente.'); }
-        finally { setBusyId(null); }
-      } },
-    ]);
+    const run = async () => {
+      setBusyId(tx.id);
+      try { await updateTransaction({ ...tx, paid: true, date: today }, 'single'); }
+      catch { if (Platform.OS === 'web') window.alert('Não foi possível confirmar o lançamento. Tente novamente.'); else Alert.alert('Erro', 'Não foi possível confirmar o lançamento. Tente novamente.'); }
+      finally { setBusyId(null); }
+    };
+    const body = 'O pagamento ou recebimento já aconteceu? A data será atualizada para hoje.';
+    if (Platform.OS === 'web') { if (window.confirm(body)) void run(); return; }
+    Alert.alert('Confirmar realização', body, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Confirmar', onPress: () => { void run(); } }]);
   }, [busyId, today, updateTransaction]);
   const onSwipeOpen = useCallback((id: string) => { if (openedRow.current !== id) closeRow(); openedRow.current = id; }, [closeRow]);
   const renderActions = useCallback((id: string) => <TouchableOpacity accessibilityRole="button" accessibilityLabel="Excluir lançamento" onPress={() => promptDelete(id)} style={[styles.deleteAction, { backgroundColor: colors.destructive }]}><Text style={{ color: '#FFF' }}>Excluir</Text></TouchableOpacity>, [promptDelete, colors.destructive]);
@@ -201,7 +202,7 @@ export function SaldosScreen({ viewStateRef, onNavigate }: Props) {
     </View>
     <OverviewSections sections={layout.before} {...blocks} />
     {layout.transactions && <View style={styles.section}>
-      <View style={styles.toolbar}><Text style={[styles.title, { color: colors.foreground }]}>Lançamentos</Text><TouchableOpacity accessibilityRole="button" accessibilityLabel={`Filtrar lançamentos, ${activeCount} filtros ativos`} onPress={() => { setDraft(filters); setFilterOpen(true); }} style={styles.iconButton}><Text style={{ color: colors.foreground }}>Filtros{activeCount ? ` (${activeCount})` : ''}</Text></TouchableOpacity></View>
+      <View style={styles.toolbar}><Text style={[styles.title, { color: colors.foreground }]}>Lançamentos</Text><TouchableOpacity accessibilityRole="button" accessibilityLabel={`Filtrar lançamentos, ${activeCount} filtros ativos`} onPress={() => { setDraft(filters); setFilterOpen(true); }} style={[styles.iconButton, { paddingHorizontal: 16, borderRadius: 10, borderWidth: 1, borderColor: activeCount ? colors.primary : colors.border, backgroundColor: activeCount ? colors.primary + '1A' : colors.card }]}><Text style={{ color: activeCount ? colors.primary : colors.foreground, fontWeight: '600' }}>Filtros{activeCount ? ` (${activeCount})` : ''}</Text></TouchableOpacity></View>
       <Text style={[styles.caption, { color: colors.mutedForeground }]}>Filtros e busca alteram somente os lançamentos. O resumo acima considera todas as contas.</Text>
       <TextInput accessibilityLabel="Buscar lançamentos" placeholder="Buscar por descrição" placeholderTextColor={colors.mutedForeground} value={filters.query} onChangeText={query => { setFilters(previous => ({ ...previous, query })); setLimit(20); }} style={[styles.input, { color: colors.foreground, backgroundColor: colors.card, borderColor: colors.border }]} />
       <Text style={[styles.caption, { color: colors.mutedForeground }]}>{Math.min(limit, filtered.length)} de {filtered.length} lançamentos{filters.accountId !== 'todas' ? ` • ${index.accountById.get(filters.accountId)?.name || ''}` : ''}</Text>
@@ -248,7 +249,7 @@ const styles = StyleSheet.create({
   monthCard: { padding: 8, gap: 0 }, monthNavigation: { flexDirection: 'row', alignItems: 'center' },
   content: { padding: 16, paddingBottom: 32 }, section: { gap: 12, marginBottom: 16 }, card: { padding: 20, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, gap: 8 },
   title: { fontSize: 17, fontWeight: '700', flexShrink: 1 }, label: { fontSize: 14, fontWeight: '600', marginVertical: 4 }, caption: { fontSize: 13, lineHeight: 19 }, balance: { fontSize: 32, fontWeight: '700', flexShrink: 1 }, cents: { fontSize: 20, fontWeight: '700' }, value: { fontSize: 17, fontWeight: '600', flexShrink: 1 },
-  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }, iconButton: { padding: 12, minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' }, stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginVertical: 8 }, stat: { flexBasis: '44%', flexGrow: 1, gap: 4 },
+  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }, iconButton: { padding: 12, minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' }, stats: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 48, rowGap: 12, marginVertical: 8 }, stat: { flexGrow: 0, flexShrink: 1, gap: 4 },
   smallCard: { padding: 16, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, marginRight: 12, gap: 6 }, wideCard: { padding: 20, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, marginRight: 12, gap: 8 }, track: { height: 8, borderRadius: 4, overflow: 'hidden', marginVertical: 8 }, fill: { height: 8, borderRadius: 4 },
   input: { padding: 14, borderRadius: 12, borderWidth: 1, fontSize: 16 }, button: { padding: 16, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center', marginVertical: 12 }, dayHeading: { fontSize: 13, fontWeight: '600', marginTop: 16, marginBottom: 8 }, deleteAction: { width: 88, alignItems: 'center', justifyContent: 'center' },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' }, modal: { maxHeight: '90%', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 32, gap: 12 }, chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 }, chip: { borderWidth: 1, borderRadius: 20, padding: 12, minHeight: 44 },

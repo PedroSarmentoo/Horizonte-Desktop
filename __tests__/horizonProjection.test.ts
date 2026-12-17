@@ -139,3 +139,11 @@ describe('meta de gasto diário', () => {
     expect(next[0].dailyPlan).toBeCloseTo((3100 - 1000) / 31, 2);
   });
 });
+
+it('não conta duas vezes um ajuste de saldo de hoje feito à tarde', () => {
+  const adjustment: Transaction = { id: 'adj', description: 'Ajuste de Saldo', amount: 300, accountId: 'bank', type: 'receita', date: new Date(2026, 9, 17, 17, 25).toISOString(), recurrence: 'unica', paid: true, isAdjustment: true };
+  const days = project(new Date(2026, 9, 17, 12), [bank, card], [adjustment], ['bank'], false)['2026-9'];
+  expect(days[15].balance).toBe(700);
+  expect(days[16].balance).toBe(1000);
+  expect(days[17].balance).toBe(1000);
+});
