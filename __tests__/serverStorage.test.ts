@@ -63,3 +63,28 @@ it('não serve arquivos fora da pasta estática', async () => {
   expect(raw).not.toContain('x');
   expect(JSON.parse(raw).error).toBe('Proibido.');
 });
+
+describe('integridade dos dados', () => {
+  const { createStorage } = require('../server/storage');
+  it('apply com par inválido não altera nada nem deixa pendência fantasma', async () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'horizonte-int-'));
+    try {
+      const s = createStorage(d, {});
+      await s.apply({ set: [['a', '1']] });
+      await expect(s.apply({ set: [['b', '2'], ['c', 3 as any]] })).rejects.toThrow(/inválido/);
+      expect(s.readAll()).toEqual({ a: '1' });
+      expect(JSON.parse(fs.readFileSync(path.join(d, 'cloud-state.json'), 'utf8')).dirty).toEqual({ a: 'set' });
+    } finally { fs.rmSync(d, { recursive: true, force: true }); }
+  });
+  it('cloud-state ilegível: guarda cópias em backups e recomeça limpo', async () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'horizonte-int-'));
+    try {
+      fs.writeFileSync(path.join(d, 'horizonte.json'), JSON.stringify({ a: 'editado' }));
+      fs.writeFileSync(path.join(d, 'cloud-state.json'), '{truncado');
+      createStorage(d, {});
+      const names = fs.readdirSync(path.join(d, 'backups'));
+      expect(names.some((n: string) => n.startsWith('cloud-state-corrompido-'))).toBe(true);
+      expect(names.some((n: string) => n.startsWith('pre-estado-corrompido-'))).toBe(true);
+    } finally { fs.rmSync(d, { recursive: true, force: true }); }
+  });
+});

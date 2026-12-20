@@ -58,3 +58,30 @@ it('exclusão de uma fatura não expande IDs com hífen arbitrário', async () =
     expect(h.result.current.transactions.map(t => t.id)).toEqual(['uuid-two']);
     h.unmount();
 });
+const ledgerKeys = ['@horizonte:transactions', '@horizonte:accounts'];
+it('diário de gravação já concluída não desfaz o lançamento', async () => {
+    const previous = await AsyncStorage.multiGet(ledgerKeys);
+    const next = [[ledgerKeys[0], JSON.stringify([rows[0]])], [ledgerKeys[1], JSON.stringify(accounts)]];
+    await AsyncStorage.setItem('@horizonte:ledger_journal', JSON.stringify({ previous, next }));
+    await AsyncStorage.multiSet(next as [string, string][]); // o app fechou aqui, antes de apagar o diário
+    await recoverLedgerWrite();
+    expect(await AsyncStorage.multiGet(ledgerKeys)).toEqual(next);
+    expect(await AsyncStorage.getItem('@horizonte:ledger_journal')).toBeNull();
+});
+it('diário ilegível vai para quarentena e não trava o app', async () => {
+    await AsyncStorage.setItem('@horizonte:ledger_journal', '{truncado');
+    await recoverLedgerWrite();
+    expect(await AsyncStorage.getItem('@horizonte:ledger_journal')).toBeNull();
+    expect(await AsyncStorage.getItem('@horizonte:ledger_journal_corrupt')).toBe('{truncado');
+});
+it('dado corrompido não é apagado em silêncio: o original fica em quarentena', async () => {
+    await AsyncStorage.setItem('@horizonte:goals', '[{"id":"g1"');
+    const h = await open();
+    expect(h.result.current.goals).toEqual([]);
+    const keys = await AsyncStorage.getAllKeys();
+    const q = keys.find(k => k.startsWith('@horizonte:corrupt:goals:'));
+    expect(q).toBeDefined();
+    expect(await AsyncStorage.getItem(q!)).toBe('[{"id":"g1"');
+    expect(h.result.current.transactions.length).toBe(2); // o resto carregou normalmente
+    h.unmount();
+});

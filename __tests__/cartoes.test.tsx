@@ -21,7 +21,7 @@ it('abre na próxima competência comum sem somar faturas de outros meses', () =
     refresh();
     const s = render(<CartaoScreen />);
     expect(s.getByText('novembro de 2026')).toBeTruthy();
-    expect(s.getByText(formatCurrency(100))).toBeTruthy();
+    expect(s.getAllByText(formatCurrency(100)).length).toBeGreaterThan(0);
     expect(s.queryByText(formatCurrency(300))).toBeNull();
     fireEvent.press(s.getByLabelText('Fatura do próximo mês'));
     expect(s.getByText('dezembro de 2026')).toBeTruthy();
@@ -34,7 +34,7 @@ it('usa vencimento da fatura no status do item', () => {
     const s = render(<CartaoScreen initialCardId="c"/>);
     expect(s.getByText('Previsto')).toBeTruthy();
     expect(s.queryByText('Vencido')).toBeNull();
-    expect(s.getByText(/Vencimento: 05\/11\/2026/)).toBeTruthy();
+    expect(s.getByText(/Vence 05\/11\/2026/)).toBeTruthy();
 });
 it('fatura sem itens não se apresenta como paga', () => { const s = render(<CartaoScreen initialCardId="c"/>); fireEvent.press(s.getByLabelText('Fatura do próximo mês')); expect(s.getByText('SEM LANÇAMENTOS')).toBeTruthy(); expect(s.queryByText('PAGA')).toBeNull(); });
 it('preserva competência e busca ao voltar à aba', () => {

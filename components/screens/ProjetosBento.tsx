@@ -7,7 +7,7 @@ import { formatCurrency } from '@/lib/utils'
 import { Bar, GradientBg, P, Pill, Ring, grid, mix, span, useBentoWide } from '../bento'
 
 export interface BentoProject {
-  id: string; name: string; color: string; targetBudget: number; active?: boolean
+  id: string; name: string; color: string; targetBudget: number; active?: boolean; kind?: 'projeto' | 'limite'
   totalIncome: number; totalSpent: number; available: number; isOverBudget: boolean
 }
 
@@ -27,9 +27,15 @@ function Actions({ project, onEdit, onDelete }: { project: BentoProject } & Hand
   </View>
 }
 
-const statusOf = (p: BentoProject) => p.active === false
-  ? { label: 'inativo', color: P.muted }
-  : p.isOverBudget ? { label: 'estourou', color: P.down } : { label: 'dentro do orçamento', color: P.up }
+const statusOf = (p: BentoProject) => {
+  if (p.active === false) return { label: 'inativo', color: P.muted }
+  if (p.isOverBudget) return { label: p.kind === 'limite' ? 'limite estourado' : 'estourou', color: P.down }
+  if (p.kind === 'limite') {
+    const pct = p.targetBudget > 0 ? p.totalSpent / p.targetBudget : 0
+    return pct >= 0.8 ? { label: 'perto do limite', color: P.accent } : { label: 'dentro do limite', color: P.up }
+  }
+  return { label: 'dentro do orçamento', color: P.up }
+}
 
 function Hero({ project, categories, count, onEdit, onDelete }: { project: BentoProject; categories: [string, number][]; count: number } & Handlers) {
   const wide = useBentoWide()
@@ -40,7 +46,7 @@ function Hero({ project, categories, count, onEdit, onDelete }: { project: Bento
     <GradientBg from={mix(P.card, project.color, 0.22)} to={P.card} />
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
       <View style={{ flex: 1 }}>
-        <Text style={{ color: project.color, fontSize: 12, fontWeight: '700' }}>Projeto em destaque</Text>
+        <Text style={{ color: project.color, fontSize: 12, fontWeight: '700' }}>{project.kind === 'limite' ? 'Orçamento limite em destaque' : 'Projeto em destaque'}</Text>
         <Text style={{ color: P.text, fontSize: wide ? 30 : 24, fontWeight: '800', marginTop: 6 }} numberOfLines={1}>{project.name}</Text>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 10 }}><Pill color={st.color}>{st.label}</Pill><Actions project={project} onEdit={onEdit} onDelete={onDelete} /></View>
@@ -50,20 +56,20 @@ function Hero({ project, categories, count, onEdit, onDelete }: { project: Bento
       <View style={wide ? { flex: 1, minWidth: 220 } : { alignSelf: 'stretch' }}>
         <Text style={{ color: P.muted, fontSize: 13 }}>gasto até agora</Text>
         <Text style={{ color: P.text, fontSize: wide ? 40 : 34, fontWeight: '800' }} numberOfLines={1} adjustsFontSizeToFit>{money(project.totalSpent)}</Text>
-        <Text style={{ color: P.muted, fontSize: 13 }}>de {money(project.targetBudget)} de orçamento</Text>
+        <Text style={{ color: P.muted, fontSize: 13 }}>de {money(project.targetBudget)} de {project.kind === 'limite' ? 'limite' : 'orçamento'}</Text>
         <View style={{ flexDirection: 'row', gap: 12, marginTop: 20, flexWrap: 'wrap' }}>
           <View style={{ backgroundColor: P.bg, borderWidth: 1, borderColor: P.line, borderRadius: 16, padding: 12, minWidth: 120 }}>
-            <Text style={{ color: P.muted, fontSize: 12 }}>Restante</Text>
-            <Text style={{ color: project.targetBudget - project.totalSpent < 0 ? P.down : P.text, fontSize: 17, fontWeight: '800' }}>{money(project.targetBudget - project.totalSpent)}</Text>
+            <Text style={{ color: P.muted, fontSize: 12 }}>{project.targetBudget - project.totalSpent < 0 ? 'Acima do limite' : 'Restante'}</Text>
+            <Text style={{ color: project.targetBudget - project.totalSpent < 0 ? P.down : P.text, fontSize: 17, fontWeight: '800' }}>{money(Math.abs(project.targetBudget - project.totalSpent))}</Text>
           </View>
           <View style={{ backgroundColor: P.bg, borderWidth: 1, borderColor: P.line, borderRadius: 16, padding: 12, minWidth: 100 }}>
             <Text style={{ color: P.muted, fontSize: 12 }}>Lançamentos</Text>
             <Text style={{ color: P.text, fontSize: 17, fontWeight: '800' }}>{count}</Text>
           </View>
-          <View style={{ backgroundColor: P.bg, borderWidth: 1, borderColor: P.line, borderRadius: 16, padding: 12, minWidth: 100 }}>
+          {project.kind !== 'limite' && <View style={{ backgroundColor: P.bg, borderWidth: 1, borderColor: P.line, borderRadius: 16, padding: 12, minWidth: 100 }}>
             <Text style={{ color: P.muted, fontSize: 12 }}>Juntei</Text>
             <Text style={{ color: P.up, fontSize: 17, fontWeight: '800' }}>{money(project.totalIncome)}</Text>
-          </View>
+          </View>}
         </View>
       </View>
     </View>
@@ -89,6 +95,7 @@ function SmallCard({ project, cols = 5, onEdit, onDelete }: { project: BentoProj
   const pct = project.targetBudget > 0 ? project.totalSpent / project.targetBudget : 0
   const st = statusOf(project)
   const base = project.active === false ? P.muted : project.isOverBudget ? P.down : project.color
+  const limite = project.kind === 'limite'
   return <View style={[{ borderRadius: 24, borderWidth: 1, borderColor: mix(base, P.card, 0.65), padding: 22, overflow: 'hidden', minWidth: 0, opacity: project.active === false ? 0.7 : 1 }, span(cols)]}>
     <GradientBg from={mix(P.card, base, 0.2)} to={P.card} />
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
@@ -96,10 +103,10 @@ function SmallCard({ project, cols = 5, onEdit, onDelete }: { project: BentoProj
       <Pill color={st.color}>{st.label}</Pill>
     </View>
     <Text style={{ color: P.text, fontSize: wide ? 32 : 28, fontWeight: '800', marginTop: 12 }} numberOfLines={1} adjustsFontSizeToFit>{money(project.totalSpent)}</Text>
-    <Text style={{ color: P.muted, fontSize: 13 }}>de {money(project.targetBudget)} · {Math.round(pct * 100)}%</Text>
+    <Text style={{ color: P.muted, fontSize: 13 }}>{limite ? 'limite de' : 'de'} {money(project.targetBudget)} · {Math.round(pct * 100)}%</Text>
     <View style={{ marginTop: 14 }}><Bar value={Math.min(pct, 1)} color={base} height={10} /></View>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 }}>
-      <Text style={{ color: P.muted, fontSize: 12 }}>Disponível: {money(project.available)}</Text>
+      <Text style={{ color: limite && project.isOverBudget ? P.down : P.muted, fontSize: 12 }}>{limite ? (project.isOverBudget ? `Acima do limite: ${money(project.totalSpent - project.targetBudget)}` : `Resta: ${money(project.targetBudget - project.totalSpent)}`) : `Disponível: ${money(project.available)}`}</Text>
       <Actions project={project} onEdit={onEdit} onDelete={onDelete} />
     </View>
   </View>

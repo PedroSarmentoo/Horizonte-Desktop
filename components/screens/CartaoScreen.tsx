@@ -39,7 +39,9 @@ const message = (title: string, body: string) => Platform.OS === 'web' ? window.
 export function CartaoScreen({ onSelectCard, initialCardId, viewStateRef, onManageAccounts }: Props) {
     const { colors } = useTheme(), insets = useSafeAreaInsets();
     const { width: winWidth, fontScale } = useWindowDimensions();
-    const wide = winWidth / fontScale >= BENTO_WIDE; // PC: resumo e faturas lado a lado
+    const wide = winWidth / fontScale >= BENTO_WIDE; // PC: resumo e faturas lado a lado; abaixo disso os blocos empilham (mesmo visual)
+    const fx = (n: number) => wide ? { flex: n } : {};
+    const rowStyle = wide ? styles.bentoRow : { gap: 14 };
     const { accounts, tags = [], transactions, financialIndex, today, payCreditCardInvoice, anticipateCreditCardPayment, deleteMultipleTransactions, reverseCardPayment } = useStoreContext();
     const cards = useMemo(() => accounts.filter(a => a.type === 'cartao_credito'), [accounts]);
     const initial = useRef(viewStateRef?.current);
@@ -129,48 +131,46 @@ export function CartaoScreen({ onSelectCard, initialCardId, viewStateRef, onMana
     </View>;
     const thumb = (id: string, title: string, color: string, sub: string) => { const active = cardId === id; return <TouchableOpacity key={id} accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => setCardId(id)} style={[styles.thumb, { backgroundColor: color + (active ? '40' : '1A'), borderColor: active ? color : color + '40' }]}><Text numberOfLines={1} style={[styles.label, text]}>{title}</Text><Text numberOfLines={1} style={[styles.caption, muted]}>{sub}</Text></TouchableOpacity>; };
     const cardColor = card?.color || colors.primary;
-    const creditCard = card ? <Tile style={{ flex: 7, minHeight: 230, padding: 0 }}>
+    const creditCard = card ? <Tile style={{ ...fx(7), minHeight: 230, padding: 0 }}>
       <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none"><Defs><LinearGradient id="cc" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={cardColor} stopOpacity="0.95"/><Stop offset="1" stopColor={cardColor} stopOpacity="0.35"/></LinearGradient></Defs><Rect x="0" y="0" width="100%" height="100%" fill="url(#cc)"/></Svg>
-      <View style={{ padding: 24, gap: 10, flex: 1, justifyContent: 'space-between' }}>
+      <View style={{ padding: 24, gap: 10, ...fx(1), justifyContent: 'space-between' }}>
         <View style={styles.rowBetween}><Text style={[styles.title, { color: '#fff' }]}>{card.name}</Text><Pill color="#fff">{invoiceStatus(invoices[0], today)}</Pill></View>
         <View style={{ gap: 4 }}><Text style={{ color: '#ffffffcc' }}>Restante a pagar</Text><Text style={[styles.bigAmount, { color: '#fff' }]}>{money(remaining)}</Text></View>
         {!!limit && <View accessible accessibilityLabel={`Limite comprometido: ${Math.round(Math.min(committed / limit, 1) * 100)}%`} style={{ gap: 6 }}><Bar value={committed / limit} color={committed / limit > 0.9 ? tone.expense : '#fff'}/><Text style={{ color: '#ffffffcc', fontSize: 13 }}>Limite {money(limit)} • Disponível estimado {money(Math.max(0, limit - committed))}</Text></View>}
         {dates && <Text style={{ color: '#fff', fontSize: 13 }}>Fecha {formatDate(dates.closing)} • Vence {formatDate(dates.due)}</Text>}
       </View>
-    </Tile> : <Tile tint={colors.primary} style={{ flex: 7, minHeight: 200 }}>
+    </Tile> : <Tile tint={colors.primary} style={{ ...fx(7), minHeight: 200 }}>
       <Text style={[styles.title, text]}>Todos os cartões</Text><Text style={muted}>Restante a pagar</Text><Text style={[styles.bigAmount, text]}>{money(remaining)}</Text>
       <Text style={[styles.caption, muted]}>Total líquido: {money(total)} • Quitado: {money(settled)}</Text>
-      <Text style={[styles.caption, muted]}>Crédito de meses anteriores aplicado: {money(applied)}</Text>
     </Tile>;
-    const summary = <Tile style={{ flex: 5, minHeight: 200 }}>
+    const summary = <Tile style={{ ...fx(5), minHeight: 200 }}>
       <TileTitle>Resumo da fatura</TileTitle>
       <View style={{ flexDirection: 'row', gap: 20, alignItems: 'center' }}>
         {card && !!limit && <Ring value={committed / limit} color={committed / limit > 0.9 ? tone.expense : tone.violet} label={`${Math.round(Math.min(committed / limit, 1) * 100)}%`} sub="do limite" size={110} stroke={12}/>}
-        <View style={{ flex: 1, gap: 6 }}>
+        <View style={{ ...fx(1), gap: 6 }}>
           <Text style={[styles.caption, muted]}>Total líquido: <Text style={text}>{money(total)}</Text></Text>
           <Text style={[styles.caption, muted]}>Quitado: <Text style={{ color: tone.income }}>{money(settled)}</Text></Text>
           <Text style={[styles.caption, muted]}>Restante: <Text style={{ color: tone.expense }}>{money(remaining)}</Text></Text>
           <Text style={[styles.caption, muted]}>Crédito aplicado: {money(applied)}</Text>
           {card && <Text style={[styles.caption, muted]}>Compromissos registrados, com parcelas futuras: {money(committed)}</Text>}
-          {card && <Text style={[styles.caption, muted]}>Crédito disponível para próximas faturas: {money((ledger.creditBalances.get(card.id) || 0) / 100)}</Text>}
         </View>
       </View>
       {card && card.creditLimit !== undefined && <Text style={[styles.caption, muted]}>Limite cadastrado: {money(card.creditLimit)} • Disponível estimado: {money(Math.max(0, card.creditLimit - committed))}. Confira o limite efetivo no banco.</Text>}
     </Tile>;
     const bentoView = <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { gap: 14 }]}>
-      <View style={styles.rowBetween}>{monthPill}<View style={styles.wrap}>{button('Mês atual', () => setMonth(today.slice(0, 7)))}</View></View>
+      <View style={styles.rowBetween}>{monthPill}<View style={styles.wrap}>{button('Mês atual', () => setMonth(defaultInvoiceMonth(today)))}</View></View>
       <Text style={[styles.caption, muted]}>Competência de vencimento. Todos os cartões usam o mesmo mês.</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>{thumb('all', 'Todos', colors.primary, 'Todos os cartões')}{cards.map(c => thumb(c.id, c.name, c.color || colors.primary, `Vence dia ${c.dueDay ?? '-'}`))}</ScrollView>
-      <View style={styles.bentoRow}>{creditCard}{summary}</View>
-      {!card && <View style={styles.bentoRow}>{cards.map(c => { const invoice = ledger.invoices.get(`${c.id}:${month}`); return <TouchableOpacity key={c.id} accessibilityRole="button" accessibilityLabel={`Consultar fatura de ${c.name}`} onPress={() => setCardId(c.id)} style={{ flex: 1, minWidth: 220 }}><Tile tint={c.color || colors.primary}><Text style={[styles.label, text]}>{c.name}</Text><Text style={text}>{money((invoice?.pending || 0) / 100)} • {invoiceStatus(invoice, today)}</Text><Text style={[styles.caption, muted]}>Vence em {formatDate(invoiceDates(month, c).due)}</Text></Tile></TouchableOpacity>; })}</View>}
+      <View style={rowStyle}>{creditCard}{summary}</View>
+      {!card && <View style={rowStyle}>{cards.map(c => { const invoice = ledger.invoices.get(`${c.id}:${month}`); return <TouchableOpacity key={c.id} accessibilityRole="button" accessibilityLabel={`Consultar fatura de ${c.name}`} onPress={() => setCardId(c.id)} style={{ ...fx(1), minWidth: 220 }}><Tile tint={c.color || colors.primary}><Text style={[styles.label, text]}>{c.name}</Text><Text style={text}>{money((invoice?.pending || 0) / 100)} • {invoiceStatus(invoice, today)}</Text><Text style={[styles.caption, muted]}>Vence em {formatDate(invoiceDates(month, c).due)}</Text></Tile></TouchableOpacity>; })}</View>}
       {earlier.length > 0 && button(`Consultar ${earlier.length} fatura(s) anterior(es) pendente(s)`, () => setMonth(earlier[0].month))}
       {card && <Tile><TileTitle>Ações da fatura</TileTitle>
         <View style={styles.wrap}>{button('Registrar pagamento', () => open('pay'), remaining <= 0 || banks.length === 0)}{button('Antecipar valor parcial', () => open('partial'), remaining <= 0 || banks.length === 0)}{button('Marcar fatura como paga (sem descontar da conta)', () => open('mark'), remaining <= 0 && applied <= 0)}</View>
         {banks.length === 0 && <Text style={muted}>Cadastre uma conta para registrar saída de dinheiro.</Text>}
         {payments.map((p, i) => <View key={p.id} style={styles.rowBetween}><Text style={text}>Pagamento {i + 1} • {formatDate(p.date)} • {p.amount === undefined ? 'Sem débito em conta' : money(p.amount)}</Text>{button('Cancelar pagamento ' + (i + 1), () => { setReverseId(p.id); open('reverse'); })}</View>)}
       </Tile>}
-      <View style={styles.bentoRow}>
-        <Tile style={{ flex: 4, alignSelf: 'flex-start' }}><TileTitle>Gasto por categoria</TileTitle>
+      <View style={rowStyle}>
+        <Tile style={{ ...fx(4), alignSelf: 'flex-start' }}><TileTitle>Gasto por categoria</TileTitle>
           {byTag.length === 0 ? <Text style={muted}>Sem despesas nesta fatura.</Text> : byTag.map(g => <View key={g.label} style={{ gap: 4, marginTop: 6 }}><View style={styles.rowBetween}><Text style={text}>{g.label}</Text><Text style={muted}>{money(g.value)}</Text></View><Bar value={g.value / byTag[0].value} color={g.color}/></View>)}
         </Tile>
         <Tile style={{ flex: 8 }}>
@@ -193,19 +193,17 @@ export function CartaoScreen({ onSelectCard, initialCardId, viewStateRef, onMana
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Escolher competência" style={{ flex: 1, paddingVertical: 12 }} onPress={() => open('month')}><Text accessibilityRole="header" style={[styles.title, text, { textAlign: 'center' }]}>{labelMonth(month)}</Text></TouchableOpacity>
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Fatura do próximo mês" onPress={() => setMonth(m => shiftMonth(m, 1))} style={styles.iconButton}><Ionicons name="chevron-forward" size={24} color={colors.foreground}/></TouchableOpacity>
     </View>
-    <View style={styles.wrap}>{button('Mês atual', () => setMonth(today.slice(0, 7)))}</View>
+    <View style={styles.wrap}>{button('Mês atual', () => setMonth(defaultInvoiceMonth(today)))}</View>
     <Text style={[styles.caption, muted]}>Competência de vencimento. Todos os cartões usam o mesmo mês.</Text>
     <View style={wide && !card ? styles.split : styles.stack}><View style={wide && !card ? styles.splitMain : styles.stack}>
     <View style={[styles.card, surface, { borderTopWidth: 4, borderTopColor: colors.primary }]}>
       <Text style={[styles.title, text]}>{card?.name || 'Todos os cartões'}</Text>
       <Text style={muted}>Restante a pagar</Text><Text style={[styles.amount, text]}>{money(remaining)}</Text>
       <Text style={[styles.caption, muted]}>Total líquido: {money(total)} • Quitado: {money(settled)}</Text>
-      <Text style={[styles.caption, muted]}>Crédito de meses anteriores aplicado: {money(applied)}</Text>
       {dates && <Text style={[styles.caption, text]}>Fechamento: {formatDate(dates.closing)} • Vencimento: {formatDate(dates.due)}</Text>}
       {card && <Text style={[styles.label, text]}>{invoiceStatus(invoices[0], today)}</Text>}
       {card && <>
         <Text style={[styles.caption, muted]}>Compromissos registrados, com parcelas futuras: {money((ledger.debt.get(card.id) || 0) / 100)}</Text>
-        <Text style={[styles.caption, muted]}>Crédito disponível para próximas faturas: {money((ledger.creditBalances.get(card.id) || 0) / 100)}</Text>
         {!!card.creditLimit && (() => { const pct = Math.min(((ledger.debt.get(card.id) || 0) / 100) / card.creditLimit, 1); return <View accessible accessibilityLabel={`Limite comprometido: ${Math.round(pct * 100)}%`} style={[styles.track, { backgroundColor: colors.border }]}><View style={{ height: 8, borderRadius: 4, width: `${pct * 100}%`, backgroundColor: pct > 0.9 ? colors.destructive : colors.primary }} /></View>; })()}
         {card.creditLimit !== undefined && <Text style={[styles.caption, muted]}>Limite cadastrado: {money(card.creditLimit)} • Disponível estimado: {money(Math.max(0, card.creditLimit - (ledger.debt.get(card.id) || 0) / 100))}. Confira o limite efetivo no banco.</Text>}
       </>}
@@ -226,7 +224,7 @@ export function CartaoScreen({ onSelectCard, initialCardId, viewStateRef, onMana
     {card && rows.length > 0 && button('Excluir lançamentos da fatura', () => open('delete'))}
   </View>;
     return <View style={{ flex: 1, backgroundColor: colors.background }}>
-    {cards.length === 0 ? <View style={styles.card}><Text style={[styles.title, text]}>Nenhum cartão cadastrado.</Text>{button('Cadastrar cartão', () => onManageAccounts?.())}</View> : wide ? bentoView : <FlatList data={filtered} keyExtractor={t => t.id} ListHeaderComponent={header} renderItem={({ item }) => <TransactionItem transaction={item} account={financialIndex.accountById.get(item.accountId)} colors={colors} showAccount={!card} status={financialIndex.metadata.get(item.id)?.status as PaymentStatus}/>} initialNumToRender={8} maxToRenderPerBatch={8} windowSize={5} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content} ListEmptyComponent={<Text style={[styles.empty, muted]}>{rows.length ? 'Nenhum item corresponde à busca ou situação.' : 'Nenhum lançamento nesta competência.'}</Text>}/>}
+    {cards.length === 0 ? <View style={styles.card}><Text style={[styles.title, text]}>Nenhum cartão cadastrado.</Text>{button('Cadastrar cartão', () => onManageAccounts?.())}</View> : true ? bentoView : <FlatList data={filtered} keyExtractor={t => t.id} ListHeaderComponent={header} renderItem={({ item }) => <TransactionItem transaction={item} account={financialIndex.accountById.get(item.accountId)} colors={colors} showAccount={!card} status={financialIndex.metadata.get(item.id)?.status as PaymentStatus}/>} initialNumToRender={8} maxToRenderPerBatch={8} windowSize={5} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content} ListEmptyComponent={<Text style={[styles.empty, muted]}>{rows.length ? 'Nenhum item corresponde à busca ou situação.' : 'Nenhum lançamento nesta competência.'}</Text>}/>}
     <Modal visible={mode !== null} transparent animationType="slide" onRequestClose={close}>
       <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={[styles.modal, surface, { paddingBottom: Math.max(16, insets.bottom + 12) }]}>

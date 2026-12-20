@@ -37,6 +37,7 @@ export function ProjetosScreen() {
   const [newProjectBudget, setNewProjectBudget] = useState('');
   const [newProjectColor, setNewProjectColor] = useState(PROJECT_COLORS[0]);
   const [newProjectActive, setNewProjectActive] = useState(true);
+  const [newProjectKind, setNewProjectKind] = useState<'projeto' | 'limite'>('projeto');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -62,6 +63,7 @@ export function ProjetosScreen() {
     setNewProjectBudget('');
     setNewProjectColor(PROJECT_COLORS[0]);
     setNewProjectActive(true);
+    setNewProjectKind('projeto');
     setFormError('');
     setModalVisible(true);
   };
@@ -72,6 +74,7 @@ export function ProjetosScreen() {
     setNewProjectBudget(formatCurrencyMask(String(project.targetBudget * 100)));
     setNewProjectColor(project.color);
     setNewProjectActive(project.active !== false); // Default to true if undefined
+    setNewProjectKind(project.kind === 'limite' ? 'limite' : 'projeto');
     setFormError('');
     setModalVisible(true);
   };
@@ -101,7 +104,7 @@ export function ProjetosScreen() {
       return;
     }
     if (!Number.isFinite(numericBudget) || numericBudget <= 0) {
-      setFormError('Informe um orçamento maior que zero.');
+      setFormError(newProjectKind === 'limite' ? 'Informe um limite de gastos maior que zero.' : 'Informe um orçamento maior que zero.');
       return;
     }
 
@@ -109,9 +112,9 @@ export function ProjetosScreen() {
     setFormError('');
     try {
       if (editingProjectId) {
-        await updateProject({ id: editingProjectId, name, targetBudget: numericBudget, color: newProjectColor, active: newProjectActive });
+        await updateProject({ id: editingProjectId, name, targetBudget: numericBudget, color: newProjectColor, active: newProjectActive, kind: newProjectKind });
       } else {
-        await addProject({ name, targetBudget: numericBudget, color: newProjectColor, active: newProjectActive });
+        await addProject({ name, targetBudget: numericBudget, color: newProjectColor, active: newProjectActive, kind: newProjectKind });
       }
       setModalVisible(false);
       setEditingProjectId(null);
@@ -119,6 +122,7 @@ export function ProjetosScreen() {
       setNewProjectBudget('');
       setNewProjectColor(PROJECT_COLORS[0]);
       setNewProjectActive(true);
+      setNewProjectKind('projeto');
     } catch {
       setFormError('Não foi possível salvar o projeto. Tente novamente.');
     } finally {
@@ -271,6 +275,21 @@ export function ProjetosScreen() {
           <ScrollView style={styles.modalContent} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             {!!formError && <Text accessibilityRole="alert" style={[styles.formError, { color: colors.destructive }]}>{formError}</Text>}
             <View style={styles.field}>
+              <Text style={[styles.label, { color: colors.mutedForeground }]}>Tipo</Text>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {([['projeto', 'Projeto'], ['limite', 'Orçamento limite']] as const).map(([k, title]) => (
+                  <TouchableOpacity key={k} accessibilityRole="button" accessibilityLabel={`Tipo ${title}`} accessibilityState={{ selected: newProjectKind === k }} onPress={() => setNewProjectKind(k)}
+                    style={{ flex: 1, padding: 12, borderRadius: 10, borderWidth: 1, alignItems: 'center', borderColor: newProjectKind === k ? colors.primary : colors.border, backgroundColor: newProjectKind === k ? colors.primary + '22' : colors.card }}>
+                    <Text style={{ color: colors.foreground, fontWeight: newProjectKind === k ? '700' : '500' }}>{title}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <Text style={{ color: colors.mutedForeground, fontSize: 13 }}>
+                {newProjectKind === 'limite' ? 'Acompanha só os gastos contra um teto: mostra quanto já gastou, quanto resta e avisa ao se aproximar ou estourar.' : 'Isola os lançamentos de um objetivo (reforma, viagem…), com orçamento alvo e o que você juntou.'}
+              </Text>
+            </View>
+
+            <View style={styles.field}>
               <Text style={[styles.label, { color: colors.mutedForeground }]}>Nome do Projeto</Text>
               <TextInput
                 style={[styles.input, { color: colors.foreground, borderColor: colors.border, backgroundColor: colors.card }]}
@@ -283,7 +302,7 @@ export function ProjetosScreen() {
             </View>
 
             <View style={styles.field}>
-              <Text style={[styles.label, { color: colors.mutedForeground }]}>Orçamento Alvo</Text>
+              <Text style={[styles.label, { color: colors.mutedForeground }]}>{newProjectKind === 'limite' ? 'Limite de gastos' : 'Orçamento Alvo'}</Text>
               <TextInput
                 style={[styles.amountInput, { color: colors.foreground, borderBottomColor: colors.border }]}
                 value={newProjectBudget}

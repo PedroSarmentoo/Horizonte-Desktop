@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, Platform, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, Platform, Alert, useWindowDimensions } from 'react-native';
 import { ReceberBento } from './ReceberBento';
 import { useTheme } from '@/hooks/useTheme';
 import { useStoreContext } from '@/context/StoreContext';
@@ -72,9 +72,12 @@ export function ReceberScreen() {
     } finally { busy.current = false; }
   };
 
+  const doRemove = (r: Receivable) => void persist(listRef.current.filter(x => x.id !== r.id)).then(ok => { if (ok) setMessage(`Cobrança "${r.description}" removida.`); });
   const remove = (r: Receivable) => {
-    if (r.payments.length) { setMessage('Esta cobrança já tem recebimentos. Os lançamentos de receita ficam preservados; ela não pode ser removida.'); return; }
-    void persist(listRef.current.filter(x => x.id !== r.id)).then(() => setMessage(`Cobrança "${r.description}" removida.`));
+    if (!r.payments.length) { doRemove(r); return; }
+    const warn = 'Esta cobrança já tem recebimentos. Remover apaga só o registro da cobrança; as receitas já lançadas continuam nos lançamentos. Remover mesmo assim?';
+    if (Platform.OS === 'web') { if (window.confirm(warn)) doRemove(r); return; }
+    Alert.alert('Remover cobrança', warn, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Remover', style: 'destructive', onPress: () => doRemove(r) }]);
   };
 
   const text = { color: colors.foreground }, muted = { color: colors.mutedForeground };

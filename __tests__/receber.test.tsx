@@ -1,4 +1,5 @@
 import React from 'react';
+import { Alert } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { ReceberScreen } from '../components/screens/ReceberScreen';
 
@@ -93,14 +94,17 @@ it('se o lançamento da receita falhar, nada é abatido', async () => {
   expect(saved()[0].payments).toEqual([]);
 });
 
-it('remove cobrança sem recebimentos e protege a que já recebeu', async () => {
+it('remove cobrança sem recebimentos e pede confirmação para a que já recebeu', async () => {
   seed();
+  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   const screen = render(<ReceberScreen />);
   await waitFor(() => expect(screen.getByLabelText('Remover cobrança Festa de Guilherme')).toBeTruthy());
   fireEvent.press(screen.getByLabelText('Ver Todos'));
   await act(async () => { fireEvent.press(screen.getByLabelText('Remover cobrança Festa de Willian')); });
-  expect(screen.getByText(/já tem recebimentos/)).toBeTruthy();
+  expect(alertSpy).toHaveBeenCalled();
   expect(saved()).toHaveLength(2);
   await act(async () => { fireEvent.press(screen.getByLabelText('Remover cobrança Festa de Guilherme')); });
   expect(saved().map((r: any) => r.id)).toEqual(['b']);
+  await act(async () => { (alertSpy.mock.calls[0][2] as any[]).find(b => b.text === 'Remover').onPress(); });
+  expect(saved()).toEqual([]);
 });

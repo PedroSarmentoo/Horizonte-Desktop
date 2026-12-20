@@ -138,3 +138,32 @@ it('cliente Supabase: login, refresh rotativo, put e conflito', async () => {
   await expect(cloud.put('a', 'v', 9)).rejects.toMatchObject({ kind: 'conflict' });
   expect(calls[1].init.headers.Authorization).toBe('Bearer A1');
 });
+
+it('revision só avança quando a nuvem traz dados diferentes dos locais', async () => {
+  const cloud = fakeCloud();
+  cloud.rows.set('a', { value: '1', version: 1 });
+  const s = createStorage(dir, { cloud });
+  expect((await s.sync()).revision).toBe(1); // chave nova veio da nuvem
+  expect((await s.sync()).revision).toBe(1); // nada mudou
+  cloud.rows.set('a', { value: '2', version: 2 });
+  expect((await s.sync()).revision).toBe(2);
+  cloud.rows.delete('a');
+  expect((await s.sync()).revision).toBe(3);
+});
+
+it('o servidor sincroniza sozinho de tempos em tempos', async () => {
+  const { createServer } = require('../server/index');
+  const cloud = fakeCloud();
+  const server = createServer({ dataDir: dir, staticDir: dir, cloud, autoSyncMs: 30 });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const port = server.address().port;
+  try {
+    cloud.rows.set('novo', { value: 'x', version: 1 });
+    await new Promise(r => setTimeout(r, 200));
+    const status = await (await fetch(`http://127.0.0.1:${port}/api/cloud/status`)).json();
+    expect(status.revision).toBeGreaterThan(0);
+    expect(JSON.parse(fs.readFileSync(path.join(dir, 'horizonte.json'), 'utf8')).novo).toBe('x');
+  } finally {
+    await new Promise(r => server.close(r));
+  }
+});

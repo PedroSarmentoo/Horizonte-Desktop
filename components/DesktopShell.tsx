@@ -1,6 +1,6 @@
 // components/DesktopShell.tsx — navegação lateral e área de conteúdo para uso no PC
-import React, { useEffect } from 'react'
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Platform, useWindowDimensions } from 'react-native'
+import React, { useEffect, useRef, useState } from 'react'
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Platform, Animated, Easing, useWindowDimensions } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { TabType } from '@/constants/types'
 import { useTheme } from '@/hooks/useTheme'
@@ -28,6 +28,8 @@ const COMPACT_PARENT: Partial<Record<TabType, TabType>> = { receber: 'menu', con
 export const CONTENT_MAX_WIDTH = 2000
 /** Abaixo desta largura (celular) o menu lateral vira uma barra de abas na parte de baixo. */
 export const COMPACT_WIDTH = 700
+const SIDEBAR_COLLAPSED = 84
+const SIDEBAR_EXPANDED = 232
 
 /**
  * Em telas largas o conteúdo fica limitado a CONTENT_MAX_WIDTH e centralizado, mas a barra de rolagem
@@ -76,6 +78,15 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
   const activeBox = { backgroundColor: P.navActive, borderWidth: 1, borderColor: P.navActiveLine }
   const { width, fontScale } = useWindowDimensions()
   const compact = width / fontScale < COMPACT_WIDTH
+  const [expanded, setExpanded] = useState(false)
+  const progress = useRef(new Animated.Value(0)).current
+  const firstRun = useRef(true)
+  useEffect(() => {
+    if (firstRun.current) { firstRun.current = false; return }
+    Animated.timing(progress, { toValue: expanded ? 1 : 0, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start()
+  }, [expanded, progress])
+  const panelWidth = progress.interpolate({ inputRange: [0, 1], outputRange: [SIDEBAR_COLLAPSED, SIDEBAR_EXPANDED] })
+  const labelStyle = { opacity: progress, marginLeft: 14 }
   const selected = PARENT[activeTab] || (compact ? COMPACT_PARENT[activeTab] : undefined) || activeTab
 
   useEffect(() => {
@@ -135,44 +146,52 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
     )
   }
 
+  const navItem = (item: { id: TabType; label: string; icon: string }, extra?: object) => {
+    const active = selected === item.id
+    return (
+      <TouchableOpacity
+        key={item.id}
+        style={[styles.item, extra, active && activeBox]}
+        onPress={() => onTabChange(item.id)}
+        accessibilityRole="tab"
+        accessibilityLabel={item.label}
+        accessibilityState={{ selected: active }}
+        activeOpacity={0.7}
+        {...(Platform.OS === 'web' ? ({ title: item.label } as any) : {})}
+      >
+        <Ionicons name={item.icon as any} size={22} color={active ? P.accent : '#A1A1AA'} />
+        <Animated.Text numberOfLines={1} style={[styles.itemLabel, labelStyle, { color: active ? P.accent : '#E4E4E7', fontWeight: active ? '700' : '500' }]}>{item.label}</Animated.Text>
+      </TouchableOpacity>
+    )
+  }
+
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <View style={styles.sidebar} accessibilityRole="tablist">
-        <View style={[styles.logo, { backgroundColor: P.brand }]}><Text style={styles.logoText}>H</Text></View>
-        <TouchableOpacity
-          style={styles.addButton}
-          onPress={onAddClick}
-          accessibilityRole="button"
-          accessibilityLabel="Novo lançamento"
-          accessibilityHint="Atalho: N"
-          activeOpacity={0.85}
+      {/* Reserva 84 px; o painel expande por cima do conteúdo ao passar o mouse, sem empurrar a tela. */}
+      <View style={styles.sidebarSlot}>
+        <Animated.View
+          style={[styles.sidebar, { width: panelWidth }]}
+          accessibilityRole="tablist"
+          {...(Platform.OS === 'web' ? ({ onMouseEnter: () => setExpanded(true), onMouseLeave: () => setExpanded(false) } as any) : {})}
         >
-          <Ionicons name="add" size={22} color={P.accent} />
-        </TouchableOpacity>
-        <ScrollView style={styles.items} contentContainerStyle={{ alignItems: 'center', gap: 10 }} showsVerticalScrollIndicator={false}>
-          {SIDEBAR_ITEMS.filter(item => item.id !== 'menu').map(item => {
-            const active = selected === item.id
-            return (
-              <TouchableOpacity
-                key={item.id}
-                style={[styles.item, active && activeBox]}
-                onPress={() => onTabChange(item.id)}
-                accessibilityRole="tab"
-                accessibilityLabel={item.label}
-                accessibilityState={{ selected: active }}
-                activeOpacity={0.7}
-                {...(Platform.OS === 'web' ? ({ title: item.label } as any) : {})}
-              >
-                <Ionicons name={item.icon as any} size={22} color={active ? P.accent : '#A1A1AA'} />
-              </TouchableOpacity>
-            )
-          })}
-        </ScrollView>
-        {Platform.OS === 'web' && <SyncButton />}
-        {(() => { const item = SIDEBAR_ITEMS.find(i => i.id === 'menu')!; const active = selected === 'menu'; return (
-          <TouchableOpacity key={item.id} style={[styles.item, { marginTop: 10 }, active && activeBox]} onPress={() => onTabChange(item.id)} accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected: active }} activeOpacity={0.7} {...(Platform.OS === 'web' ? ({ title: item.label } as any) : {})}>
-            <Ionicons name={item.icon as any} size={22} color={active ? P.accent : '#A1A1AA'} />
-          </TouchableOpacity>) })()}
+          <View style={[styles.logo, { backgroundColor: P.brand }]}><Text style={styles.logoText}>H</Text></View>
+          <TouchableOpacity
+            style={styles.addButton}
+            onPress={onAddClick}
+            accessibilityRole="button"
+            accessibilityLabel="Novo lançamento"
+            accessibilityHint="Atalho: N"
+            activeOpacity={0.85}
+          >
+            <Ionicons name="add" size={22} color={P.accent} />
+            <Animated.Text numberOfLines={1} style={[styles.itemLabel, labelStyle, { color: P.accent, fontWeight: '700' }]}>Novo lançamento</Animated.Text>
+          </TouchableOpacity>
+          <ScrollView style={styles.items} contentContainerStyle={{ gap: 10 }} showsVerticalScrollIndicator={false}>
+            {SIDEBAR_ITEMS.filter(item => item.id !== 'menu').map(item => navItem(item))}
+          </ScrollView>
+          {Platform.OS === 'web' && <View style={{ width: SIDEBAR_COLLAPSED, alignSelf: 'flex-start' }}><SyncButton /></View>}
+          {navItem(SIDEBAR_ITEMS.find(i => i.id === 'menu')!, { marginTop: 10 })}
+        </Animated.View>
       </View>
       <View style={styles.main}>
         <View nativeID="shell-page" style={styles.page}>{children}</View>
@@ -182,12 +201,14 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
 }
 
 const styles = StyleSheet.create({
-  sidebar: { width: 84, backgroundColor: '#0A0A0B', borderRightWidth: 1, borderRightColor: '#1F1F23', paddingVertical: 24, alignItems: 'center' },
-  logo: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  sidebarSlot: { width: SIDEBAR_COLLAPSED, zIndex: 20 },
+  sidebar: { position: 'absolute', top: 0, bottom: 0, left: 0, overflow: 'hidden', backgroundColor: '#0A0A0B', borderRightWidth: 1, borderRightColor: '#1F1F23', paddingVertical: 24 },
+  logo: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginBottom: 10, marginLeft: 20 },
   logoText: { color: '#FFF', fontWeight: '800', fontSize: 20 },
-  addButton: { width: 48, height: 48, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: '#3A3A40', alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  addButton: { height: 48, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: '#3A3A40', flexDirection: 'row', alignItems: 'center', paddingLeft: 12, marginHorizontal: 18, marginBottom: 12, overflow: 'hidden' },
   items: { flex: 1, alignSelf: 'stretch' },
-  item: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  item: { height: 48, borderRadius: 16, flexDirection: 'row', alignItems: 'center', paddingLeft: 13, marginHorizontal: 18, overflow: 'hidden', borderWidth: 1, borderColor: 'transparent' },
+  itemLabel: { fontSize: 14, flexShrink: 0 },
   root: { flex: 1, flexDirection: 'row' },
   compactRoot: { flex: 1 },
   fab: { position: 'absolute', right: 16, bottom: 86, width: 56, height: 56, borderRadius: 20, alignItems: 'center', justifyContent: 'center', elevation: 8, shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },

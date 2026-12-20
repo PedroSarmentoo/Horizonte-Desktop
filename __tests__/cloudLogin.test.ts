@@ -73,3 +73,58 @@ it('logout apaga a sessão e o estado, mas mantém os dados locais', async () =>
   expect(await (await fetch(base + '/api/storage')).json()).toEqual({ a: 'da nuvem' });
   expect(JSON.parse(fs.readFileSync(path.join(dir, 'cloud-state.json'), 'utf8'))).toEqual({ versions: {}, dirty: {}, conflicts: [] });
 });
+
+/** Pedido com cabeçalhos escolhidos (o fetch do Node não deixa trocar o Host). */
+function raw(method: string, route: string, headers: Record<string, string>, body = ''): Promise<{ status: number; headers: any }> {
+  const http = require('node:http');
+  const port = (server.address() as AddressInfo).port;
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, method, path: route, headers }, (res: any) => { res.resume(); res.on('end', () => resolve({ status: res.statusCode, headers: res.headers })); });
+    req.on('error', reject); req.end(body);
+  });
+}
+
+it('recusa Host de outro nome (DNS rebinding) e Origin de outro site (CSRF)', async () => {
+  const port = (server.address() as AddressInfo).port;
+  expect((await raw('GET', '/api/storage', { Host: `evil.example:${port}` })).status).toBe(403);
+  expect((await raw('POST', '/api/storage', { Host: `127.0.0.1:${port}`, Origin: 'http://evil.example' }, '{"clear":true}')).status).toBe(403);
+  expect((await raw('GET', '/api/storage', { Host: `127.0.0.1:${port}`, 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403);
+  const ok = await raw('GET', '/api/cloud/status', { Host: `localhost:${port}`, Origin: `http://localhost:${port}` });
+  expect(ok.status).toBe(200);
+  expect(ok.headers['content-security-policy']).toMatch(/default-src 'self'/);
+  expect(ok.headers['x-frame-options']).toBe('DENY');
+});
+
+it('não deixa entrar com outra conta sem sair antes', async () => {
+  await post('/api/cloud/login', { email: 'eu@x.com', password: 'certa' });
+  const res = await post('/api/cloud/login', { email: 'outra@x.com', password: 'certa' });
+  expect(res.status).toBe(409);
+  expect((await status()).email).toBe('eu@x.com');
+  expect((await post('/api/cloud/login', { email: 'EU@x.com', password: 'certa' })).status).toBe(200); // mesma conta: renova a sessão
+});
+
+it('lê a nuvem em páginas de 1000 linhas', async () => {
+  const offsets: string[] = [];
+  const impl = async (url: string) => {
+    if (url.includes('/auth/v1/token')) return new Response(JSON.stringify({ access_token: 't', refresh_token: 'r', expires_in: 3600 }));
+    const offset = Number(/offset=(\d+)/.exec(url)![1]); offsets.push(String(offset));
+    const n = Math.min(1000, 2300 - offset);
+    return new Response(JSON.stringify(Array.from({ length: n }, (_, i) => ({ key: `k${offset + i}`, value: 'v', version: 1 }))));
+  };
+  const cloud = createCloud(dir, impl as any);
+  await cloud.login({ email: 'a@b.c', password: 'x' });
+  expect((await cloud.fetchAll()).length).toBe(2300);
+  expect(offsets).toEqual(['0', '1000', '2000']);
+});
+
+it('logout durante um login em andamento não recria a sessão', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>(r => { release = r; });
+  const impl = async () => { await gate; return new Response(JSON.stringify({ access_token: 't', refresh_token: 'r', expires_in: 3600 })); };
+  const cloud = createCloud(dir, impl as any);
+  const pending = cloud.login({ email: 'a@b.c', password: 'x' });
+  cloud.logout();
+  release();
+  await expect(pending).rejects.toThrow();
+  expect(fs.existsSync(path.join(dir, 'cloud.json'))).toBe(false);
+});

@@ -38,7 +38,13 @@ function openWindow(port) {
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
-  win.webContents.on('will-navigate', (event, url) => { if (!url.startsWith(origin)) { event.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
+  const guard = (event, url) => {
+    let same = false;
+    try { same = new URL(url).origin === origin; } catch { /* URL inválida */ }
+    if (!same) { event.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); }
+  };
+  win.webContents.on('will-navigate', guard);
+  win.webContents.on('will-redirect', guard);
   win.on('closed', () => { win = null; });
   win.loadURL(origin);
 }

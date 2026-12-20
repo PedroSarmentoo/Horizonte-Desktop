@@ -17,7 +17,7 @@ function createStorage(dir, { cloud } = {}) {
   const backups = path.join(dir, 'backups');
   let queue = Promise.resolve();
   let failedAt = 0;
-  const status = { enabled: false, online: null, pending: 0, conflicts: [], lastSync: null, error: null };
+  const status = { enabled: false, online: null, pending: 0, conflicts: [], lastSync: null, error: null, revision: 0 };
 
   function enqueue(job) {
     const run = queue.then(job);
@@ -41,10 +41,21 @@ function createStorage(dir, { cloud } = {}) {
   const writeAtomic = data => writeJson(file, data);
 
   function loadState() {
+    let text;
+    try { text = fs.readFileSync(stateFile, 'utf8'); } catch { return { versions: {}, dirty: {}, conflicts: [] }; } // não existe: começa limpo
     try {
-      const s = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+      const s = JSON.parse(text);
       return { versions: s.versions || {}, dirty: s.dirty || {}, conflicts: s.conflicts || [] };
-    } catch { return { versions: {}, dirty: {}, conflicts: [] }; }
+    } catch {
+      // Existe mas está ilegível: sem ele não se sabe o que ainda não foi enviado. Guarda cópias antes de recomeçar.
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      try {
+        fs.mkdirSync(backups, { recursive: true });
+        fs.renameSync(stateFile, path.join(backups, `cloud-state-corrompido-${stamp}.json`));
+        if (fs.existsSync(file)) fs.copyFileSync(file, path.join(backups, `pre-estado-corrompido-${stamp}.json`));
+      } catch { /* sem permissão: segue, o backup diário continua valendo */ }
+      return { versions: {}, dirty: {}, conflicts: [] };
+    }
   }
   const state = loadState();
   const refreshStatus = () => {
@@ -77,18 +88,21 @@ function createStorage(dir, { cloud } = {}) {
   /** Aplica { set: [[chave, valor]], remove: [chave], clear } em ordem; nunca sobrescreve arquivo corrompido. */
   function apply(change) {
     const run = enqueue(() => {
+      for (const pair of change.set || []) {
+        if (!Array.isArray(pair) || typeof pair[0] !== 'string' || typeof pair[1] !== 'string') throw new Error('Par chave/valor inválido.');
+      }
       const data = load();
       dailyBackup();
       const forget = key => { if (state.versions[key] !== undefined) state.dirty[key] = 'remove'; else delete state.dirty[key]; };
       if (change.clear) for (const key of Object.keys(data)) { delete data[key]; forget(key); }
       for (const [key, value] of change.set || []) {
-        if (typeof key !== 'string' || typeof value !== 'string') throw new Error('Par chave/valor inválido.');
         data[key] = value;
         state.dirty[key] = 'set';
       }
       for (const key of change.remove || []) { delete data[key]; forget(key); }
-      writeAtomic(data);
+      // A pendência vai ao disco antes dos dados: se o app morrer no meio, a edição não é tratada como "já enviada".
       saveState();
+      writeAtomic(data);
     });
     run.then(() => { if (cloud && cloud.enabled()) pushSoon(); }, () => undefined);
     return run;
@@ -111,15 +125,17 @@ function createStorage(dir, { cloud } = {}) {
     dailyBackup();
     const seen = new Set();
     const conflicts = new Set();
+    let changed = false;
     for (const row of rows) {
       const key = row.key;
       seen.add(key);
       const dirty = state.dirty[key];
       if (dirty && state.versions[key] !== row.version) {
-        if (policy === 'cloud') { data[key] = row.value; state.versions[key] = row.version; delete state.dirty[key]; }
+        if (policy === 'cloud') { if (data[key] !== row.value) changed = true; data[key] = row.value; state.versions[key] = row.version; delete state.dirty[key]; }
         else if (policy === 'local') state.versions[key] = row.version;
         else conflicts.add(key);
       } else if (!dirty) {
+        if (data[key] !== row.value) changed = true;
         data[key] = row.value;
         state.versions[key] = row.version;
       }
@@ -128,7 +144,7 @@ function createStorage(dir, { cloud } = {}) {
       if (seen.has(key)) continue;
       // apagada na nuvem
       if (state.dirty[key] === 'set') delete state.versions[key];
-      else { delete data[key]; delete state.versions[key]; delete state.dirty[key]; }
+      else { if (key in data) changed = true; delete data[key]; delete state.versions[key]; delete state.dirty[key]; }
     }
     for (const key of Object.keys(data)) {
       if (!seen.has(key) && state.versions[key] === undefined) state.dirty[key] = 'set';
@@ -136,6 +152,7 @@ function createStorage(dir, { cloud } = {}) {
     state.conflicts = [...conflicts];
     writeAtomic(data);
     saveState();
+    if (changed) status.revision++; // o app aberto usa isto para recarregar os dados que vieram da nuvem
   }
 
   /** Envia uma chave pendente; se a nuvem estiver diferente, a chave vai para conflito. */
@@ -145,6 +162,7 @@ function createStorage(dir, { cloud } = {}) {
     try {
       if (kind === 'set') {
         const data = load();
+        if (typeof data[key] !== 'string') { delete state.dirty[key]; saveState(); return; } // nada local para enviar
         state.versions[key] = await cloud.put(key, data[key], state.versions[key] || 0);
       } else {
         if (state.versions[key]) await cloud.remove(key, state.versions[key]);

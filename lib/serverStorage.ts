@@ -12,6 +12,18 @@ export async function loadServerStorage(): Promise<void> {
   cache = await response.json();
 }
 
+/** Relê os dados do servidor (depois que a nuvem trouxe mudanças), esperando as escritas em andamento. */
+export function refreshServerStorage(): Promise<void> {
+  // Dentro da fila das escritas: nenhuma gravação conclui entre a leitura e a troca do cache.
+  const run = writes.then(async () => {
+    const response = await fetch('/api/storage');
+    if (!response.ok) throw new Error(`Servidor de dados respondeu ${response.status}.`);
+    cache = await response.json();
+  });
+  writes = run.catch(() => undefined);
+  return run;
+}
+
 function loaded() {
   if (!cache) throw new Error('Armazenamento ainda não carregado.');
   return cache;

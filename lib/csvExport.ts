@@ -6,7 +6,7 @@ const typeLabel: Record<Transaction['type'], string> = { receita: 'Receita', des
 /** Preserva células como texto quando poderiam ser interpretadas como fórmulas por planilhas. */
 export function csvCell(value: unknown) {
   let text = String(value ?? '');
-  if (/^[=+\-@]/.test(text)) text = `'${text}`;
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
   return `"${text.replace(/"/g, '""')}"`;
 }
 

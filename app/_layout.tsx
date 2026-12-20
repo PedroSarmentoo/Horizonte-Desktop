@@ -11,7 +11,7 @@ import { ThemeProvider, useThemeContext } from '@/context/ThemeContext'
 
 // Suprime warning falso-positivo do Reanimated 3.16 com Switch nativo (bug conhecido)
 import { LogBox as RNLogBox, Platform, Text, View, useWindowDimensions } from 'react-native'
-import { loadServerStorage } from '@/lib/serverStorage'
+import { loadServerStorage, refreshServerStorage } from '@/lib/serverStorage'
 import { cloudBridge } from '@/lib/cloudBridge'
 import { installWebFont } from '@/lib/webFont'
 import { useStoreContext } from '@/context/StoreContext'
@@ -30,6 +30,23 @@ function AppContent() {
   // Celular: quando a nuvem traz dados novos, a loja recarrega do armazenamento.
   const { reloadData } = useStoreContext()
   useEffect(() => cloudBridge?.sync.onRemoteChange(() => { void reloadData() }), [reloadData])
+
+  // PC: o servidor local sincroniza com a nuvem a cada minuto; quando chegam dados novos, o app recarrega sozinho.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || cloudBridge) return
+    let revision: number | null = null
+    const check = async () => {
+      try {
+        const status = await (await fetch('/api/cloud/status')).json()
+        if (typeof status.revision !== 'number') return
+        if (revision !== null && status.revision !== revision) { await refreshServerStorage(); await reloadData() }
+        revision = status.revision
+      } catch { /* servidor ou nuvem indisponível: tenta de novo no próximo ciclo */ }
+    }
+    void check()
+    const timer = setInterval(check, 15000)
+    return () => clearInterval(timer)
+  }, [reloadData])
 
   useEffect(() => {
     // Set the root view background color natively to prevent white flashes

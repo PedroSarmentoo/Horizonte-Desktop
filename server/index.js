@@ -6,8 +6,15 @@ const { createStorage } = require('./storage');
 const { createCloud } = require('./cloud');
 
 const STARTUP_SYNC_WAIT_MS = 6000;
+const AUTO_SYNC_MS = 60000; // sincronização periódica com a nuvem enquanto o app está aberto
 
 const HOST = '127.0.0.1';
+const SECURITY_HEADERS = {
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+};
 const MAX_BODY = 50 * 1024 * 1024;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon', '.ttf': 'font/ttf', '.svg': 'image/svg+xml', '.map': 'application/json' };
 
@@ -21,8 +28,22 @@ function readBody(req) {
 }
 
 function send(res, status, body, type = 'application/json') {
-  res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+  res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', ...SECURITY_HEADERS });
   res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+}
+
+/**
+ * Defesa contra outros sites falando com o servidor local (CSRF e DNS rebinding):
+ * o Host precisa ser o endereço local desta porta e, se houver Origin, ele precisa ser o próprio app.
+ */
+function checkRequest(req) {
+  const port = req.socket.localPort;
+  const host = String(req.headers.host || '').toLowerCase();
+  if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) return 'Host não permitido.';
+  const origin = req.headers.origin;
+  if (origin !== undefined && origin !== `http://${host}`) return 'Origem não permitida.';
+  if (req.headers['sec-fetch-site'] === 'cross-site') return 'Origem não permitida.';
+  return null;
 }
 
 function serveStatic(staticDir, urlPath, res) {
@@ -35,13 +56,30 @@ function serveStatic(staticDir, urlPath, res) {
 }
 
 /** Cria o servidor sem iniciá-lo. */
-function createServer({ dataDir, staticDir, cloud = createCloud(dataDir) }) {
+function createServer({ dataDir, staticDir, cloud = createCloud(dataDir), autoSyncMs = AUTO_SYNC_MS }) {
   const storage = createStorage(dataDir, { cloud });
-  // Na abertura, baixa a nuvem; a primeira leitura espera um pouco para o app já ver os dados novos.
-  const startupSync = storage.sync();
-  const startupWait = Promise.race([startupSync, new Promise(r => setTimeout(r, STARTUP_SYNC_WAIT_MS).unref())]);
-  return http.createServer(async (req, res) => {
+  // Só depois de ocupar a porta: se ela estiver em uso e o servidor for descartado, nada sincroniza em duplicidade.
+  // Na abertura baixa a nuvem; a primeira leitura espera um pouco para o app já ver os dados novos.
+  let startupWait = Promise.resolve();
+  let periodic = null;
+  function startSync() {
+    const startupSync = storage.sync();
+    startupWait = Promise.race([startupSync, new Promise(r => setTimeout(r, STARTUP_SYNC_WAIT_MS).unref())]);
+    // Traz mudanças feitas em outros aparelhos sem precisar reabrir o app. Conflitos ficam para o usuário resolver.
+    if (autoSyncMs > 0) {
+      let running = false;
+      periodic = setInterval(() => {
+        if (running || !cloud.enabled()) return;
+        running = true;
+        storage.sync().catch(() => undefined).finally(() => { running = false; });
+      }, autoSyncMs);
+      periodic.unref();
+    }
+  }
+  const server = http.createServer(async (req, res) => {
     try {
+      const denied = checkRequest(req);
+      if (denied) return send(res, 403, { error: denied });
       const url = new URL(req.url, 'http://localhost');
       if (url.pathname === '/api/storage' && req.method === 'GET') { await startupWait; return send(res, 200, storage.readAll()); }
       if (url.pathname === '/api/cloud/status' && req.method === 'GET') return send(res, 200, storage.cloudStatus());
@@ -56,6 +94,10 @@ function createServer({ dataDir, staticDir, cloud = createCloud(dataDir) }) {
         try { body = JSON.parse((await readBody(req)) || '{}'); } catch (e) { if (e.status) throw e; return send(res, 400, { error: 'JSON inválido.' }); }
         const email = typeof body.email === 'string' ? body.email.trim() : '';
         if (!email || typeof body.password !== 'string' || !body.password) return send(res, 400, { error: 'Informe e-mail e senha.' });
+        const current = cloud.enabled() && cloud.email ? cloud.email() : null;
+        if (current && current.toLowerCase() !== email.toLowerCase()) {
+          return send(res, 409, { error: `Este PC já está conectado a ${current}. Saia da nuvem antes de entrar com outra conta.` });
+        }
         try { await cloud.login({ email, password: body.password }); }
         catch (e) { return send(res, e.kind === 'auth' ? 401 : e.kind === 'offline' ? 503 : 502, { error: String(e.message || e) }); }
         return send(res, 200, await storage.sync());
@@ -78,6 +120,9 @@ function createServer({ dataDir, staticDir, cloud = createCloud(dataDir) }) {
       send(res, error.status || 500, { error: String(error.message || error) });
     }
   });
+  server.on('listening', startSync);
+  server.on('close', () => { if (periodic) clearInterval(periodic); });
+  return server;
 }
 
 module.exports = { createServer, HOST };

@@ -38,6 +38,12 @@ const DEFAULT_USER_SETTINGS: UserSettings = {
 
 const DEFAULT_ACCOUNTS: Account[] = [];
 const DEFAULT_TRANSACTIONS: Transaction[] = [];
+/** Transferência entre duas contas de caixa não muda o caixa total; só sai dele se o destino for fora (ex.: cartão). */
+function transferLeavesCash(tx: Transaction, accounts: Account[]) {
+  const isCash = (id?: string) => !!id && accounts.some(a => a.id === id && a.type !== 'cartao_credito');
+  return !(isCash(tx.accountId) && isCash(tx.targetAccountId ?? tx.toAccountId));
+}
+
 export function useStore() {
   const cardWriteLock = useRef(false);
   const [transactions, setTransactionsState] = useState<Transaction[]>([]);
@@ -271,7 +277,7 @@ export function useStore() {
       if (txYear < targetYear || (txYear === targetYear && txMonth <= targetMonth)) {
         if (tx.type === 'receita') {
           projectedRevenues += tx.amount;
-        } else if (tx.type === 'despesa' || tx.type === 'transferencia') {
+        } else if (tx.type === 'despesa' || (tx.type === 'transferencia' && transferLeavesCash(tx, accounts))) {
           // Extra: se a transação pendente for no cartão de crédito, ela não sai do saldo agora, 
           // ela só sai quando a fatura é paga. Mas o usuário quer abater despesas futuras do banco.
           // Como as faturas de cartão viram despesas na conta corrente, podemos ou não abater aqui. 
@@ -317,7 +323,7 @@ export function useStore() {
       if (txYear < targetYear || (txYear === targetYear && txMonth <= targetMonth)) {
         if (tx.type === 'receita') {
           projectedRevenues += tx.amount;
-        } else if (tx.type === 'despesa' || tx.type === 'transferencia') {
+        } else if (tx.type === 'despesa' || (tx.type === 'transferencia' && transferLeavesCash(tx, accounts))) {
           projectedExpenses += tx.amount;
         }
       }
@@ -509,11 +515,25 @@ export function useStore() {
           STORAGE_KEYS.USER_SETTINGS,
         ]);
 
-      const loadedTransactions = txRaw[1] ? JSON.parse(txRaw[1]) : DEFAULT_TRANSACTIONS;
-      const loadedAccounts = accRaw[1] ? JSON.parse(accRaw[1]) : DEFAULT_ACCOUNTS;
-      const loadedTags = tagsRaw[1] ? JSON.parse(tagsRaw[1]) : DEFAULT_TAGS;
-      const loadedProjects = projectsRaw[1] ? JSON.parse(projectsRaw[1]) : [];
-      const loadedGoals = goalsRaw[1] ? JSON.parse(goalsRaw[1]) : [];
+      // Dado ilegível não derruba o app nem é apagado em silêncio: o texto original vai para uma chave de quarentena
+      // (recuperável) antes de o app seguir com o valor padrão.
+      const quarantined: Promise<unknown>[] = [];
+      const parseList = <T,>(key: string, raw: string | null, fallback: T[]): T[] => {
+        if (!raw) return fallback;
+        try {
+          const value = JSON.parse(raw);
+          if (Array.isArray(value)) return value as T[];
+        } catch { /* cai na quarentena abaixo */ }
+        console.error(`Dado ilegível em ${key}; cópia guardada em quarentena.`);
+        quarantined.push(AsyncStorage.setItem(`@horizonte:corrupt:${key.replace('@horizonte:', '')}:${Date.now()}`, raw));
+        return fallback;
+      };
+      const loadedTransactions = parseList<Transaction>(STORAGE_KEYS.TRANSACTIONS, txRaw[1], DEFAULT_TRANSACTIONS);
+      const loadedAccounts = parseList<Account>(STORAGE_KEYS.ACCOUNTS, accRaw[1], DEFAULT_ACCOUNTS);
+      const loadedTags = parseList<Tag>(STORAGE_KEYS.TAGS, tagsRaw[1], DEFAULT_TAGS);
+      const loadedProjects = parseList<Project>(STORAGE_KEYS.PROJECTS, projectsRaw[1], []);
+      const loadedGoals = parseList<Goal>(STORAGE_KEYS.GOALS, goalsRaw[1], []);
+      await Promise.all(quarantined);
 
       setTransactions(loadedTransactions);
       setAccounts(loadedAccounts);
@@ -561,7 +581,7 @@ export function useStore() {
   }, [reloadData]);
 
   const restoreBackup = useCallback(async (input: unknown) => {
-    const data = await restoreBackupStorage(input);
+    const data = await enqueueFinancialWrite(() => restoreBackupStorage(input));
     setTransactions(data.transactions);
     setAccounts(data.accounts);
     setTags(data.tags);
@@ -662,6 +682,9 @@ export function useStore() {
 
 
       if (isCreditCard && tx.totalInstallments && tx.totalInstallments > 1) {
+        if (!Number.isInteger(tx.totalInstallments) || tx.totalInstallments > MAX_RECURRENCES) {
+          throw new Error(`Use de 2 a ${MAX_RECURRENCES} parcelas, em número inteiro.`);
+        }
         const parts = dayKey(tx.date).split('-').map(Number);
         const baseDate = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0);
         const installmentsCount = tx.totalInstallments;
@@ -695,6 +718,8 @@ export function useStore() {
         const parts = dayKey(tx.date).split('-').map(Number);
         let baseDate = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0);
 
+        const startDate = new Date(baseDate); // dia original (ex.: 31), antes de qualquer ajuste de mês curto
+        const startShift = tx.startNextMonth ? 1 : 0;
         if (tx.startNextMonth) {
           baseDate = addMonths(baseDate, 1);
         }
@@ -714,7 +739,7 @@ export function useStore() {
 
           switch (tx.recurrence) {
             case 'mensal':
-              effectiveDate = addMonths(baseDate, i);
+              effectiveDate = addMonths(startDate, i + startShift); // sempre a partir do dia original: 31/01 → 28/02, 31/03, 30/04
               break;
             case 'anual':
               effectiveDate = addYears(baseDate, i);
@@ -972,7 +997,7 @@ export function useStore() {
   const getEffectiveBudget = useCallback(
     (year: number, month: number) => {
       const currentKey = `${year}-${String(month).padStart(2, '0')}`;
-      if (monthlyBudgets[currentKey]) return monthlyBudgets[currentKey];
+      if (monthlyBudgets[currentKey] !== undefined) return monthlyBudgets[currentKey]; // 0 é um orçamento válido
 
       const sortedKeys = Object.keys(monthlyBudgets).sort().reverse();
       for (const key of sortedKeys) {

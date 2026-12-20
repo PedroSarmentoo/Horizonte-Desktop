@@ -65,9 +65,14 @@ export function addPayment(r: Receivable, payment: ReceivablePayment): Receivabl
 }
 
 export async function loadReceivables(): Promise<Receivable[]> {
+  let raw: string | null = null;
   try {
-    const raw = await AsyncStorage.getItem(RECEIVABLES_KEY);
+    raw = await AsyncStorage.getItem(RECEIVABLES_KEY);
     return raw ? sanitizeReceivables(JSON.parse(raw)) : [];
-  } catch { return []; }
+  } catch {
+    // Ilegível: guarda o texto original antes de o próximo salvamento sobrescrevê-lo com a lista vazia.
+    if (raw) await AsyncStorage.setItem(`@horizonte:corrupt:receivables:${Date.now()}`, raw).catch(() => undefined);
+    return [];
+  }
 }
 export const saveReceivables = (list: Receivable[]) => AsyncStorage.setItem(RECEIVABLES_KEY, JSON.stringify(list));

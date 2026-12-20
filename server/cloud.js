@@ -8,6 +8,7 @@ class CloudError extends Error {
 }
 
 const TIMEOUT_MS = 8000;
+const PAGE_SIZE = 1000;
 const DEFAULT_URL = 'https://cktirncfggynkanfvlvy.supabase.co';
 const DEFAULT_ANON_KEY = 'sb_publishable_8EE_ubZG4CvdLMYMlAdy0g_jGyx19p6'; // chave pública, feita para ficar no app
 
@@ -20,6 +21,7 @@ function createCloud(dataDir, fetchImpl = (...args) => fetch(...args)) {
   const cfgFile = path.join(dataDir, 'cloud.json');
   let access = null; // { token, exp }
   let refreshing = null;
+  let generation = 0; // sobe a cada logout: um login/refresh iniciado antes não pode recriar a sessão
 
   function readConfig() {
     try {
@@ -53,19 +55,23 @@ function createCloud(dataDir, fetchImpl = (...args) => fetch(...args)) {
   /** Entra com e-mail e senha e guarda só o refresh token (a senha não é gravada). */
   async function login({ url = DEFAULT_URL, anonKey = DEFAULT_ANON_KEY, email, password }) {
     const cfg = { url: String(url).replace(/\/+$/, ''), anonKey };
+    const gen = generation;
     const res = await tokenRequest(cfg, 'password', { email, password });
     if (!res.ok) throw new CloudError(res.status >= 500 ? 'other' : 'auth', res.status >= 500 ? 'A nuvem está indisponível.' : 'E-mail ou senha recusados pela nuvem.');
     const j = await res.json();
+    if (gen !== generation) throw new CloudError('auth', 'Login cancelado.');
     access = { token: j.access_token, exp: Date.now() + j.expires_in * 1000 };
     writeConfig({ ...cfg, email, refreshToken: j.refresh_token });
   }
 
   async function refresh(cfg) {
+    const gen = generation;
     const res = await tokenRequest(cfg, 'refresh_token', { refresh_token: cfg.refreshToken });
     if (!res.ok) {
       throw new CloudError(res.status >= 500 ? 'other' : 'auth', 'Sessão da nuvem expirada. Entre de novo em Menu > Nuvem.');
     }
     const j = await res.json();
+    if (gen !== generation) throw new CloudError('auth', 'Sessão encerrada.');
     access = { token: j.access_token, exp: Date.now() + j.expires_in * 1000 };
     writeConfig({ ...cfg, refreshToken: j.refresh_token });
   }
@@ -100,12 +106,19 @@ function createCloud(dataDir, fetchImpl = (...args) => fetch(...args)) {
     login,
     /** Esquece a sessão (apaga cloud.json). Os dados locais ficam. */
     logout() {
+      generation++;
       access = null;
       try { fs.unlinkSync(cfgFile); } catch { /* já não existia */ }
     },
     /** Todas as chaves da nuvem: [{ key, value, version }] (versão como número). */
     async fetchAll() {
-      const rows = await (await api('kv?select=key,value,version&order=key')).json();
+      // O Supabase corta cada resposta em 1000 linhas: lê em páginas, senão o resto pareceria apagado na nuvem.
+      const rows = [];
+      for (;;) {
+        const page = await (await api(`kv?select=key,value,version&order=key&limit=${PAGE_SIZE}&offset=${rows.length}`)).json();
+        rows.push(...page);
+        if (page.length < PAGE_SIZE) break;
+      }
       return rows.map(r => ({ key: r.key, value: r.value, version: Number(r.version) }));
     },
     /** Grava uma chave; expected = 0 para chave nova. Devolve a nova versão. */

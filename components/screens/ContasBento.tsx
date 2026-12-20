@@ -89,9 +89,6 @@ export function ContasBento({ index, accounts, primaryId, onAdd, onEdit, onDelet
         <Text accessibilityRole="header" style={{ fontSize: wide ? 26 : 24, fontWeight: '800', color: P.text, letterSpacing: -0.5 }}>Contas</Text>
         <Text style={{ fontSize: 14, color: P.muted }}>{cash.length} conta{cash.length !== 1 ? 's' : ''} · {cardsLabel} · patrimônio líquido {money(total - cards.reduce((sum, c) => sum + (index.cardDebt.get(c.id) || 0), 0))}</Text>
       </View>
-      <TouchableOpacity onPress={onAdd} accessibilityRole="button" accessibilityLabel="Adicionar nova conta" style={[s.addBtn, { backgroundColor: P.accent }]}>
-        <Ionicons name="add" size={18} color="#1A0E04" /><Text style={{ color: '#1A0E04', fontWeight: '700', fontSize: 14 }}>Nova conta</Text>
-      </TouchableOpacity>
     </View>
 
     <View style={grid()}>

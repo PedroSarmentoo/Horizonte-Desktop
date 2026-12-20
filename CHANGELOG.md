@@ -5,6 +5,17 @@ Regra: toda atualização entregue aumenta a versão em `package.json` (e `app.j
 - **Novidade** (tela, recurso, mudança visível): 1.0.0 → 1.1.0
 - **Mudança grande/incompatível**: 1.x → 2.0.0
 
+## 1.4.0 — 20/12/2026
+- PC: o menu lateral expande ao passar o mouse, com animação, e mostra o nome de cada botão.
+- Cartões: o visual novo agora vale também em janelas estreitas (blocos empilhados). "Mês atual" leva à fatura que a tela abre por padrão. Removidas as linhas "Crédito de meses anteriores aplicado" e "Crédito disponível para próximas faturas".
+- A receber: o botão Remover agora funciona também em cobranças que já têm recebimentos (pede confirmação; as receitas já lançadas ficam preservadas).
+- Contas: removido o botão "Nova conta" do canto superior direito (fica o bloco "Adicionar conta").
+- Projetos: novo tipo "Orçamento limite", focado nos gastos (gasto, limite, restante, aviso de "perto do limite" a partir de 80% e de "limite estourado").
+- Nuvem: sincronização periódica (a cada 60 s) e a tela atualiza sozinha quando chegam dados de outro aparelho.
+- Segurança do servidor local: validação de Host/Origin, cabeçalhos de segurança (CSP), login recusa outra conta sem sair da atual.
+- Proteção de dados: gravações validadas antes de mudar dados, cópias de segurança de dados ilegíveis em vez de perda silenciosa, diário de gravação mais robusto.
+- Cálculos: orçamento 0 vale no mês, recorrência mensal respeita o dia original (31/01 → 28/02, 31/03…), parcelas exigem número inteiro, transferência pendente entre contas de caixa não reduz o caixa disponível, totais somam em centavos.
+
 ## 1.3.1 — 20/12/2026
 - PC: janela de Novo lançamento agora cabe na tela (rodapé sempre visível), cresce em telas grandes, e as listas (contas, metas, projetos, parcelas) e o calendário voltaram a aceitar cliques.
 - PC: ao usar um lançamento anterior do histórico, a descrição e os demais campos (valor, conta, categoria, projeto e metas) são preenchidos.

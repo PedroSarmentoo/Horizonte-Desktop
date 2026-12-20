@@ -131,8 +131,19 @@ export async function recoverPendingRestore() {
   await recoverLedgerWrite();
   const journal = await AsyncStorage.getItem(JOURNAL_KEY);
   if (!journal) return;
-  const previous = JSON.parse(journal);
-  ensure(Array.isArray(previous) && previous.length === storageKeys.length && previous.every((pair: unknown, index: number) => Array.isArray(pair) && pair[0] === storageKeys[index] && (pair[1] === null || typeof pair[1] === 'string')), 'recuperação interrompida');
+  const parsed = JSON.parse(journal);
+  const previous = Array.isArray(parsed) ? parsed : parsed?.previous;
+  const next = Array.isArray(parsed) ? undefined : parsed?.next;
+  const valid = (value: unknown) => Array.isArray(value) && value.length === storageKeys.length && value.every((pair: unknown, index: number) => Array.isArray(pair) && pair[0] === storageKeys[index] && (pair[1] === null || typeof pair[1] === 'string'));
+  ensure(valid(previous), 'recuperação interrompida');
+  if (valid(next)) {
+    const current = await AsyncStorage.multiGet(storageKeys);
+    if (current.every(([key, value], index) => key === next[index][0] && value === next[index][1])) {
+      // O app fechou depois de restaurar tudo e antes de apagar o diário: a restauração valeu, não desfazer.
+      await AsyncStorage.removeItem(JOURNAL_KEY);
+      return;
+    }
+  }
   await rollback(previous);
 }
 export async function restoreBackup(input: unknown) {
@@ -140,12 +151,17 @@ export async function restoreBackup(input: unknown) {
   await recoverPendingRestore();
   const previous = await AsyncStorage.multiGet(storageKeys);
   // O diário permite desfazer a escrita se o app fechar durante a restauração.
-  await AsyncStorage.setItem(JOURNAL_KEY, JSON.stringify(previous));
+  const next = fieldNames.map(field => [keyFor(field), rawFields.has(field) ? String(data[field]) : JSON.stringify(data[field])] as [string, string]);
+  await AsyncStorage.setItem(JOURNAL_KEY, JSON.stringify({ previous, next }));
   try {
-    await AsyncStorage.multiSet(fieldNames.map(field => [keyFor(field), rawFields.has(field) ? String(data[field]) : JSON.stringify(data[field])]));
+    await AsyncStorage.multiSet(next);
     await AsyncStorage.removeItem(JOURNAL_KEY);
   } catch (error) {
-    await rollback(previous);
+    try { await rollback(previous); }
+    catch {
+      // Falha real e o desfazer também falhou: o diário passa a mandar desfazer na próxima abertura, mesmo que o estado pareça completo.
+      await AsyncStorage.setItem(JOURNAL_KEY, JSON.stringify({ previous })).catch(() => undefined);
+    }
     throw error;
   }
   return data;

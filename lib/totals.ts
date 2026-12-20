@@ -74,9 +74,11 @@ export function buildTotalsData({ transactions, period, refDate, today, includeP
   });
   const debit = visible.filter(tx => tx.paymentMethod !== 'credito');
   const credit = visible.filter(tx => tx.paymentMethod === 'credito');
-  const income = visible.filter(tx => tx.type === 'receita').reduce((sum, tx) => sum + tx.amount, 0);
-  const expense = visible.filter(tx => tx.type === 'despesa').reduce((sum, tx) => sum + tx.amount, 0);
-  const performance = income - expense;
+  // Soma em centavos para não acumular erro de ponto flutuante (0,1 + 0,2).
+  const sumCents = (type: string) => visible.filter(tx => tx.type === type).reduce((sum, tx) => sum + Math.round(tx.amount * 100), 0);
+  const income = sumCents('receita') / 100;
+  const expense = sumCents('despesa') / 100;
+  const performance = (sumCents('receita') - sumCents('despesa')) / 100;
   return {
     transactions: visible,
     debit,
