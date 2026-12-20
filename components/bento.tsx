@@ -3,6 +3,7 @@ import React, { useState } from 'react'
 import { View, Text, StyleSheet, ViewStyle, StyleProp, LayoutChangeEvent, Platform, Dimensions, PixelRatio, useWindowDimensions } from 'react-native'
 import Svg, { Circle, Path, Defs, LinearGradient, Stop, Line, Rect, Text as SvgText } from 'react-native-svg'
 import { useTheme } from '@/hooks/useTheme'
+import { P, mix } from '@/constants/palette'
 
 /** Largura (já dividida pela escala de fonte) a partir da qual as telas usam a grade em blocos. */
 export const BENTO_WIDE = 1100
@@ -43,23 +44,8 @@ export const tone = {
   blue: '#60A5FA',
 }
 
-/** Paleta exata do protótipo A (Bento escuro). */
-export const P = {
-  bg: '#0E0E10', rail: '#0A0A0B', card: '#17171A', line: '#26262B', railLine: '#1F1F23',
-  text: '#F4F4F5', text2: '#D4D4D8', muted: '#A1A1AA',
-  accent: '#FF8A3D', accentSoft: '#FDBA74', brand: '#FF6D00',
-  heroA: '#2A1606', heroLine: '#3A2410', navActive: '#2A1A0C', navActiveLine: '#5A3410',
-  up: '#4ADE80', upSoft: '#86EFAC', upBg: '#12301D',
-  down: '#F87171', downSoft: '#FCA5A5', downBg: '#3D1A1A',
-  cat: ['#A1A1AA', '#F87171', '#FB923C', '#4ADE80', '#60A5FA'],
-}
-
-/** Mistura duas cores hex (t = 0..1 em direção a `b`). */
-export function mix(a: string, b: string, t: number) {
-  const pa = a.replace('#', '').match(/.{2}/g)!.map(v => parseInt(v, 16))
-  const pb = b.replace('#', '').match(/.{2}/g)!.map(v => parseInt(v, 16))
-  return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, '0')).join('')
-}
+/** Paleta do Bento (escuro); o destaque segue a cor principal do Menu → Tema (ver constants/palette.ts). */
+export { P, mix } from '@/constants/palette'
 
 let gradientSeq = 0
 /** Fundo em degradê diagonal (equivale a linear-gradient(150deg, from, to 70%)). */

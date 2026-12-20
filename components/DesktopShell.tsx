@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { TabType } from '@/constants/types'
 import { useTheme } from '@/hooks/useTheme'
 import { SyncButton } from './SyncButton'
+import { P } from '@/constants/palette'
 
 export const SIDEBAR_ITEMS: { id: TabType; label: string; icon: string }[] = [
   { id: 'saldos', label: 'Saldos', icon: 'wallet-outline' },
@@ -72,6 +73,7 @@ function isTyping(target: EventTarget | null) {
 
 export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: Props) {
   const { colors } = useTheme()
+  const activeBox = { backgroundColor: P.navActive, borderWidth: 1, borderColor: P.navActiveLine }
   const { width, fontScale } = useWindowDimensions()
   const compact = width / fontScale < COMPACT_WIDTH
   const selected = PARENT[activeTab] || (compact ? COMPACT_PARENT[activeTab] : undefined) || activeTab
@@ -98,7 +100,7 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
       <View style={[styles.compactRoot, { backgroundColor: colors.background }]}>
         <View style={styles.page}>{children}</View>
         <TouchableOpacity
-          style={styles.fab}
+          style={[styles.fab, { backgroundColor: P.brand, shadowColor: P.brand }]}
           onPress={onAddClick}
           accessibilityRole="button"
           accessibilityLabel="Novo lançamento"
@@ -120,10 +122,10 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
                   accessibilityState={{ selected: active }}
                   activeOpacity={0.7}
                 >
-                  <View style={[styles.tabIcon, active && styles.itemActive]}>
-                    <Ionicons name={item.icon as any} size={21} color={active ? '#FF8A3D' : '#A1A1AA'} />
+                  <View style={[styles.tabIcon, active && activeBox]}>
+                    <Ionicons name={item.icon as any} size={21} color={active ? P.accent : '#A1A1AA'} />
                   </View>
-                  <Text style={[styles.tabLabel, { color: active ? '#FF8A3D' : '#A1A1AA', fontWeight: active ? '700' : '500' }]}>{item.label}</Text>
+                  <Text style={[styles.tabLabel, { color: active ? P.accent : '#A1A1AA', fontWeight: active ? '700' : '500' }]}>{item.label}</Text>
                 </TouchableOpacity>
               )
             })}
@@ -136,7 +138,7 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <View style={styles.sidebar} accessibilityRole="tablist">
-        <View style={[styles.logo, { backgroundColor: '#FF6D00' }]}><Text style={styles.logoText}>H</Text></View>
+        <View style={[styles.logo, { backgroundColor: P.brand }]}><Text style={styles.logoText}>H</Text></View>
         <TouchableOpacity
           style={styles.addButton}
           onPress={onAddClick}
@@ -145,7 +147,7 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
           accessibilityHint="Atalho: N"
           activeOpacity={0.85}
         >
-          <Ionicons name="add" size={22} color="#FF8A3D" />
+          <Ionicons name="add" size={22} color={P.accent} />
         </TouchableOpacity>
         <ScrollView style={styles.items} contentContainerStyle={{ alignItems: 'center', gap: 10 }} showsVerticalScrollIndicator={false}>
           {SIDEBAR_ITEMS.filter(item => item.id !== 'menu').map(item => {
@@ -153,7 +155,7 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
             return (
               <TouchableOpacity
                 key={item.id}
-                style={[styles.item, active && styles.itemActive]}
+                style={[styles.item, active && activeBox]}
                 onPress={() => onTabChange(item.id)}
                 accessibilityRole="tab"
                 accessibilityLabel={item.label}
@@ -161,15 +163,15 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
                 activeOpacity={0.7}
                 {...(Platform.OS === 'web' ? ({ title: item.label } as any) : {})}
               >
-                <Ionicons name={item.icon as any} size={22} color={active ? '#FF8A3D' : '#A1A1AA'} />
+                <Ionicons name={item.icon as any} size={22} color={active ? P.accent : '#A1A1AA'} />
               </TouchableOpacity>
             )
           })}
         </ScrollView>
         {Platform.OS === 'web' && <SyncButton />}
         {(() => { const item = SIDEBAR_ITEMS.find(i => i.id === 'menu')!; const active = selected === 'menu'; return (
-          <TouchableOpacity key={item.id} style={[styles.item, { marginTop: 10 }, active && styles.itemActive]} onPress={() => onTabChange(item.id)} accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected: active }} activeOpacity={0.7} {...(Platform.OS === 'web' ? ({ title: item.label } as any) : {})}>
-            <Ionicons name={item.icon as any} size={22} color={active ? '#FF8A3D' : '#A1A1AA'} />
+          <TouchableOpacity key={item.id} style={[styles.item, { marginTop: 10 }, active && activeBox]} onPress={() => onTabChange(item.id)} accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected: active }} activeOpacity={0.7} {...(Platform.OS === 'web' ? ({ title: item.label } as any) : {})}>
+            <Ionicons name={item.icon as any} size={22} color={active ? P.accent : '#A1A1AA'} />
           </TouchableOpacity>) })()}
       </View>
       <View style={styles.main}>
@@ -186,10 +188,9 @@ const styles = StyleSheet.create({
   addButton: { width: 48, height: 48, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: '#3A3A40', alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   items: { flex: 1, alignSelf: 'stretch' },
   item: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  itemActive: { backgroundColor: '#2A1A0C', borderWidth: 1, borderColor: '#5A3410' },
   root: { flex: 1, flexDirection: 'row' },
   compactRoot: { flex: 1 },
-  fab: { position: 'absolute', right: 16, bottom: 86, width: 56, height: 56, borderRadius: 20, backgroundColor: '#FF6D00', alignItems: 'center', justifyContent: 'center', elevation: 8, shadowColor: '#FF6D00', shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
+  fab: { position: 'absolute', right: 16, bottom: 86, width: 56, height: 56, borderRadius: 20, alignItems: 'center', justifyContent: 'center', elevation: 8, shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
   tabBar: { backgroundColor: '#0A0A0B', borderTopWidth: 1, borderTopColor: '#1F1F23' },
   tabBarContent: { flexDirection: 'row' },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 60, paddingTop: 6, paddingBottom: 4, paddingHorizontal: 2, gap: 2 },

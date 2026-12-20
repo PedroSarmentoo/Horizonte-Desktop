@@ -149,7 +149,7 @@ function Hero({ index, month, summary, totalExpenses }: { index: FinancialIndex;
   const projected = month >= current ? index.projectedBalance(month) : index.closingBalance(month)
   const [int, cents] = (() => { const t = money(index.totalBalance); const m = t.match(/,\d+$/); return [t.replace(/,\d+$/, ''), m ? m[0] : ''] })()
   const neg = index.totalBalance < 0
-  return <View testID="saldos-summary" style={[s.hero, span(5, 2), !wide && { padding: 20, borderRadius: 24 }]}>
+  return <View testID="saldos-summary" style={[s.hero, { borderColor: P.heroLine }, span(5, 2), !wide && { padding: 20, borderRadius: 24 }]}>
     <GradientBg from={P.heroA} to={P.card} stop={0.55} radius={28} />
     <Text style={{ fontSize: 14, color: P.accentSoft, fontWeight: '600' }}>Saldo realizado hoje</Text>
     <Text accessibilityLabel={money(index.totalBalance)} style={{ marginTop: 4, color: neg ? P.downSoft : P.text }}>
@@ -232,7 +232,7 @@ function Insights({ index, month, summary, totalExpenses, accounts, onNavigate }
     <Card radius={28} style={[{ paddingVertical: 22, paddingHorizontal: wide ? 24 : 20, gap: 14 }, span(7)]}>
       <View style={s.between}>
         <Text style={{ fontSize: 14, fontWeight: '600', color: P.text2 }}>Próximos 14 dias</Text>
-        <TouchableOpacity accessibilityRole="link" accessibilityLabel="Ver tudo em Horizonte" onPress={() => onNavigate?.('horizonte')}><Text style={s.link}>ver tudo</Text></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="link" accessibilityLabel="Ver tudo em Horizonte" onPress={() => onNavigate?.('horizonte')}><Text style={[s.link, { color: P.accent }]}>ver tudo</Text></TouchableOpacity>
       </View>
       {upcoming.length === 0 ? <Text style={{ fontSize: 13, color: P.muted }}>Nada previsto para os próximos 14 dias.</Text> :
         <View style={{ flexDirection: wide ? 'row' : 'column', gap: 12 }}>{upcoming.map(item => {
@@ -252,7 +252,7 @@ function AccountTiles({ accounts, index, month, onNavigate, onAccount }: { accou
   return <>
     <View style={[s.between, span(12), { marginTop: 6 }]}>
       <Text accessibilityRole="header" style={{ fontSize: 16, fontWeight: '700', color: P.text }}>Contas e cartões</Text>
-      <TouchableOpacity accessibilityRole="link" accessibilityLabel="Gerenciar contas" onPress={() => onNavigate?.('contas')}><Text style={s.link}>gerenciar</Text></TouchableOpacity>
+      <TouchableOpacity accessibilityRole="link" accessibilityLabel="Gerenciar contas" onPress={() => onNavigate?.('contas')}><Text style={[s.link, { color: P.accent }]}>gerenciar</Text></TouchableOpacity>
     </View>
     {accounts.length === 0 && <TouchableOpacity accessibilityRole="button" onPress={() => onNavigate?.('contas')} style={span(12)}><Text style={{ color: P.text }}>Cadastre sua primeira conta</Text></TouchableOpacity>}
     {accounts.map(account => {
@@ -370,7 +370,7 @@ export function SaldosBento({ index, month, today, accounts, projects, goals, sh
 
 const s = StyleSheet.create({
   card: { borderWidth: 1, overflow: 'hidden', minWidth: 0 },
-  hero: { borderWidth: 1, borderColor: P.heroLine, borderRadius: 28, padding: 28, overflow: 'hidden', minWidth: 0 },
+  hero: { borderWidth: 1, borderRadius: 28, padding: 28, overflow: 'hidden', minWidth: 0 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 16, flexWrap: 'wrap' },
   monthPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: P.card, borderWidth: 1, borderColor: P.line, borderRadius: 999, padding: 6 },
   round: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
@@ -380,6 +380,6 @@ const s = StyleSheet.create({
   mini: { flex: 1, backgroundColor: P.bg, borderWidth: 1, borderColor: P.line, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 14 },
   axis: { fontSize: 12, color: P.muted },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  link: { fontSize: 13, color: P.accent, fontWeight: '600' },
+  link: { fontSize: 13, fontWeight: '600' },
   upItem: { flex: 1, backgroundColor: P.bg, borderWidth: 1, borderColor: P.line, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 14, minWidth: 0 },
 })

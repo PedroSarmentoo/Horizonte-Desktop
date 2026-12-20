@@ -12,9 +12,9 @@ import { GradientBg, P, useBentoWide } from './bento'
 
 type TypeTheme = { fg: string; bg: string; ln: string; hg: string; label: string; acc: string; btn: string }
 const THEME: Record<TransactionType, TypeTheme> = {
-  despesa: { fg: '#FF8A3D', bg: '#2A1A0C', ln: '#5A3410', hg: '#2A1606', label: 'VALOR DA DESPESA', acc: 'PAGO COM', btn: 'Salvar despesa' },
+  despesa: { fg: '#F87171', bg: '#3D1A1A', ln: '#6B2A2A', hg: '#2E1212', label: 'VALOR DA DESPESA', acc: 'PAGO COM', btn: 'Salvar despesa' },
   receita: { fg: '#4ADE80', bg: '#12301D', ln: '#1F4A2C', hg: '#0F2A1A', label: 'VALOR DA RECEITA', acc: 'RECEBIDO EM', btn: 'Salvar receita' },
-  transferencia: { fg: '#60A5FA', bg: '#13264A', ln: '#1E3A6E', hg: '#0E1D3A', label: 'VALOR DA TRANSFERÊNCIA', acc: 'SAI DA CONTA', btn: 'Salvar transferência' },
+  transferencia: { fg: '#FFFFFF', bg: '#2A2A2E', ln: '#52525B', hg: '#1F1F23', label: 'VALOR DA TRANSFERÊNCIA', acc: 'SAI DA CONTA', btn: 'Salvar transferência' },
 }
 const TYPE_LABEL: Record<TransactionType, string> = { despesa: 'Despesa', receita: 'Receita', transferencia: 'Transferência' }
 const TYPE_ICON: Record<TransactionType, string> = { despesa: 'arrow-down', receita: 'arrow-up', transferencia: 'swap-horizontal' }
@@ -96,6 +96,18 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
   const credit = p.isCreditCardSelected
   const canInstall = credit && !p.isEditing
 
+  // Clique fora de um menu aberto fecha o menu (sem camada por cima, para não bloquear os cliques nas opções).
+  useEffect(() => {
+    if (!pop || typeof document === 'undefined') return
+    const onDown = (e: MouseEvent) => {
+      const el = e.target as HTMLElement | null
+      if (el && el.closest && el.closest('[data-bpop]')) return
+      setPop(null)
+    }
+    document.addEventListener('mousedown', onDown, true)
+    return () => document.removeEventListener('mousedown', onDown, true)
+  }, [pop])
+
   // Atalhos: Enter salva, Esc fecha (primeiro fecha o menu aberto).
   useEffect(() => {
     if (typeof window === 'undefined' || !window.addEventListener) return
@@ -149,7 +161,7 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
   )
 
   const AccountField = ({ k, caption, acc, list, onPick, label }: { k: 'from' | 'to' | 'card'; caption: string; acc?: Account; list: Account[]; onPick: (id: string) => void; label: string }) => (
-    <View style={[s.anchor, pop === k && s.anchorOpen]}>
+    <View {...BP} style={[s.anchor, pop === k && s.anchorOpen]}>
       <Field accessibilityLabel={`${caption}: ${acc?.name || 'selecione'}`} caption={caption} value={acc?.name || 'Selecionar'} muted={!acc} onPress={() => togglePop(k)}
         icon={<View style={[s.ic, { backgroundColor: (acc?.color || P.line) + '33' }]}><Text style={{ color: acc?.color || P.muted, fontWeight: '800' }}>{(acc?.name || '?').charAt(0).toUpperCase()}</Text></View>} />
       {pop === k && <AccountList list={list} value={acc?.id || ''} onPick={onPick} label={label} />}
@@ -160,7 +172,6 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
 
   return (
     <View style={s.root} testID="add-transaction-bento">
-      {pop !== null && <Pressable accessibilityLabel="Fechar menu" style={s.backdrop} onPress={closePop} />}
       <View style={[s.scroll, wide ? { height: winH } : { padding: 0, alignItems: 'stretch', justifyContent: 'flex-start' }]} pointerEvents={p.saving ? 'none' : 'auto'}>
         <View style={[s.modal, wide ? { maxHeight: winH - 48 } : { maxWidth: undefined, maxHeight: undefined, flex: 1, borderRadius: 0, borderWidth: 0 }]}>
           <View style={[s.head, { paddingHorizontal: padX }, !wide && { paddingTop: insets.top + 12 }]}>
@@ -188,7 +199,7 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
           <ScrollView keyboardShouldPersistTaps="handled" style={s.bodyScroll} showsVerticalScrollIndicator>
           <View style={[s.body, !wide && { flexDirection: 'column', paddingHorizontal: padX, gap: 16 }]}>
             {/* ---------- ESQUERDA: hero ---------- */}
-            <View style={[s.hero, !wide && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' }, { borderColor: t.ln }]}>
+            <View style={[s.hero, !wide && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' }, { borderColor: t.ln }, pop === 'cal' && { zIndex: 70 }]}>
               <GradientBg from={t.hg} to={P.card} stop={0.7} radius={26} />
               <Text style={s.lbl}>{t.label}</Text>
               <View style={s.amtRow}>
@@ -236,7 +247,7 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
               </View>
 
               <Text style={[s.lbl, { marginTop: 16, marginBottom: 0 }]}>{recurring && !p.isEditing ? 'INICIA EM' : credit ? 'DATA DA COMPRA' : 'DATA'}</Text>
-              <View style={[s.anchor, pop === 'cal' && s.anchorOpen]}>
+              <View {...BP} style={[s.anchor, pop === 'cal' && s.anchorOpen]}>
                 <View style={s.chips}>
                   <Chip label="Hoje" a11y="Data: hoje" on={quick === 'hoje'} t={t} onPress={() => { p.setDateValue(today); closePop() }} />
                   <Chip label="Ontem" a11y="Data: ontem" on={quick === 'ontem'} t={t} onPress={() => { p.setDateValue(yesterday); closePop() }} />
@@ -360,7 +371,7 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
                 <View style={s.two}>
                   <View style={{ flex: 1 }}><AccountField k="card" caption="CARTÃO" acc={account} list={cardAccounts} onPick={p.setAccountId} label="Conta de origem" /></View>
                   {canInstall && (
-                    <View style={[s.anchor, { flex: 1 }, pop === 'inst' && s.anchorOpen]}>
+                    <View {...BP} style={[s.anchor, { flex: 1 }, pop === 'inst' && s.anchorOpen]}>
                       <Field accessibilityLabel={`Parcelamento: ${p.installments === 1 ? 'à vista' : p.installments + ' parcelas'}`} caption="PARCELAS" value={p.installments === 1 ? `1x de ${formatCurrency(numeric)}` : `${p.installments}x de ${formatCurrency(numeric / p.installments)}`} onPress={() => togglePop('inst')}
                         icon={<View style={[s.ic, { backgroundColor: t.bg }]}><Ionicons name="close" size={15} color={t.fg} /></View>} />
                       {pop === 'inst' && (
@@ -384,7 +395,7 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
               {(p.goals.length > 0 || p.projects.length > 0) && (
                 <View style={s.two}>
                   {p.goals.length > 0 && (
-                    <View style={[s.anchor, { flex: 1 }, pop === 'goal' && s.anchorOpen]}>
+                    <View {...BP} style={[s.anchor, { flex: 1 }, pop === 'goal' && s.anchorOpen]}>
                       <Field accessibilityLabel="Metas relacionadas" caption="META" muted={p.goalIds.length === 0}
                         value={p.goalIds.length === 0 ? 'Nenhuma' : p.goalIds.length === 1 ? (p.goals.find(g => g.id === p.goalIds[0])?.name || '1 meta') : `${p.goalIds.length} metas`}
                         onPress={() => togglePop('goal')}
@@ -406,7 +417,7 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
                     </View>
                   )}
                   {p.projects.length > 0 && (
-                    <View style={[s.anchor, { flex: 1 }, pop === 'proj' && s.anchorOpen]}>
+                    <View {...BP} style={[s.anchor, { flex: 1 }, pop === 'proj' && s.anchorOpen]}>
                       <Field accessibilityLabel="Projeto (centro de custo)" caption="PROJETO" muted={!p.projectId}
                         value={p.projects.find(x => x.id === p.projectId)?.name || 'Nenhum'}
                         onPress={() => togglePop('proj')}
@@ -530,6 +541,8 @@ function CalendarPop({ value, today, color, onConfirm }: { value: string; today:
   )
 }
 
+const BP = { dataSet: { bpop: '1' } } as any
+
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#08080A' },
   backdrop: { position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as any, top: 0, left: 0, right: 0, bottom: 0, zIndex: 40 },
@@ -586,7 +599,7 @@ const s = StyleSheet.create({
   rowSub: { color: P.muted, fontSize: 12, textAlign: 'right' },
   popNote: { color: P.muted, fontSize: 11, paddingHorizontal: 12, paddingVertical: 6 },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  calPop: { position: 'absolute', top: '100%', marginTop: 8, left: 0, width: '100%', maxWidth: 320, minWidth: 280, zIndex: 60, backgroundColor: '#1D1D21', borderWidth: 1, borderColor: '#33333A', borderRadius: 20, padding: 14, ...({ boxShadow: '0 18px 40px rgba(0,0,0,.55)' } as any) },
+  calPop: { position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as any, top: '50%', left: '50%', width: 320, zIndex: 80, ...({ transform: 'translate(-50%, -50%)' } as any), backgroundColor: '#1D1D21', borderWidth: 1, borderColor: '#33333A', borderRadius: 20, padding: 14, ...({ boxShadow: '0 18px 40px rgba(0,0,0,.55)' } as any) },
   calHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
   calNav: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   calTitle: { color: P.text, fontSize: 14, fontWeight: '800' },

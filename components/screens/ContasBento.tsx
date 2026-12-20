@@ -89,14 +89,14 @@ export function ContasBento({ index, accounts, primaryId, onAdd, onEdit, onDelet
         <Text accessibilityRole="header" style={{ fontSize: wide ? 26 : 24, fontWeight: '800', color: P.text, letterSpacing: -0.5 }}>Contas</Text>
         <Text style={{ fontSize: 14, color: P.muted }}>{cash.length} conta{cash.length !== 1 ? 's' : ''} · {cardsLabel} · patrimônio líquido {money(total - cards.reduce((sum, c) => sum + (index.cardDebt.get(c.id) || 0), 0))}</Text>
       </View>
-      <TouchableOpacity onPress={onAdd} accessibilityRole="button" accessibilityLabel="Adicionar nova conta" style={s.addBtn}>
+      <TouchableOpacity onPress={onAdd} accessibilityRole="button" accessibilityLabel="Adicionar nova conta" style={[s.addBtn, { backgroundColor: P.accent }]}>
         <Ionicons name="add" size={18} color="#1A0E04" /><Text style={{ color: '#1A0E04', fontWeight: '700', fontSize: 14 }}>Nova conta</Text>
       </TouchableOpacity>
     </View>
 
     <View style={grid()}>
       {/* Hero */}
-      <View style={[s.hero, span(5, 2), !wide && { padding: 20, borderRadius: 24 }]}>
+      <View style={[s.hero, { borderColor: P.heroLine }, span(5, 2), !wide && { padding: 20, borderRadius: 24 }]}>
         <GradientBg from={P.heroA} to={P.card} stop={0.55} radius={28} />
         <Text style={{ fontSize: 14, fontWeight: '600', color: P.accentSoft }}>Patrimônio em contas</Text>
         <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: wide ? 56 : 38, fontWeight: '800', color: total < 0 ? P.downSoft : P.text, letterSpacing: wide ? -1.5 : -1, marginTop: 6 }}>{money(total)}</Text>
@@ -238,9 +238,9 @@ export function ContasBento({ index, accounts, primaryId, onAdd, onEdit, onDelet
 
 const s = StyleSheet.create({
   card: { borderWidth: 1, overflow: 'hidden', minWidth: 0 },
-  hero: { borderWidth: 1, borderColor: P.heroLine, borderRadius: 28, padding: 28, overflow: 'hidden', minWidth: 0 },
+  hero: { borderWidth: 1, borderRadius: 28, padding: 28, overflow: 'hidden', minWidth: 0 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  addBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: P.accent, borderRadius: 999, paddingHorizontal: 20, paddingVertical: 11 },
+  addBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 20, paddingVertical: 11 },
   mini: { flex: 1, backgroundColor: P.bg, borderWidth: 1, borderColor: P.line, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 14 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   dashed: { borderWidth: 1, borderStyle: 'dashed', borderColor: P.line, borderRadius: 24, alignItems: 'center', justifyContent: 'center', minHeight: 190, gap: 4 },

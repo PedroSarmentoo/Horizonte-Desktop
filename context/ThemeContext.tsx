@@ -4,6 +4,7 @@ import { useColorScheme } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { getThemeColors, ThemeColors, PRIMARY_COLORS } from '@/constants/theme'
 import { recoverPendingRestore } from '@/lib/backup'
+import { applyPrimary } from '@/constants/palette'
 
 type ThemeMode = 'light' | 'dark' | 'system'
 
@@ -64,6 +65,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const FORCE_DARK = true
   const activeScheme: 'light' | 'dark' = FORCE_DARK ? 'dark' : themeMode === 'system' ? systemScheme : themeMode
   const colors = getThemeColors(activeScheme, primaryColor)
+  // Paleta Bento (P) segue a cor principal; roda antes de os filhos renderizarem.
+  applyPrimary(primaryColor)
   const isDark = activeScheme === 'dark'
 
   if (loading) {
