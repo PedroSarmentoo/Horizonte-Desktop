@@ -22,7 +22,6 @@ import { formatCurrency } from '@/lib/utils';
 import { Account } from '@/constants/types';
 import { AccountItem } from '../AccountItem';
 import { parseAccountAmount, parseCardDay } from '@/lib/accountInput';
-import { BENTO_WIDE } from '../bento';
 import { ContasBento } from './ContasBento';
 
 const ACCOUNT_COLORS = [
@@ -75,7 +74,7 @@ export function ContasScreen() {
   const insets = useSafeAreaInsets();
   const { width: winWidth, fontScale } = useWindowDimensions();
   const wide = winWidth / fontScale >= 1100; // PC: contas em grade de 3 colunas
-  const bento = Platform.OS === 'web' && winWidth / fontScale >= BENTO_WIDE && !!financialIndex;
+  const bento = !!financialIndex; // Bento escuro também no celular
 
   const [modalVisible, setModalVisible] = useState(false);
   const [editAccount, setEditAccount] = useState<Account | null>(null);

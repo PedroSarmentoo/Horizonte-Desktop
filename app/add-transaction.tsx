@@ -60,7 +60,7 @@ export default function AddTransactionScreen() {
   const insets = useSafeAreaInsets();
   const { height: screenHeight, width: screenWidth, fontScale } = useWindowDimensions();
   const wide = screenWidth / fontScale >= 1100; // PC: formulário em 2 colunas
-  const bento = Platform.OS === 'web' && wide; // PC: layout Bento (janela centralizada)
+  const bento = true; // Bento escuro: janela centralizada no PC, tela cheia no celular
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => savingRef.current);
     return () => subscription.remove();
@@ -439,7 +439,7 @@ export default function AddTransactionScreen() {
   if (bento && hasAccounts) {
     const recurringStart = !isEditing && recurrence !== 'unica';
     return (
-      <>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <AddTransactionBento
           isEditing={isEditing}
           saving={saving}
@@ -500,7 +500,7 @@ export default function AddTransactionScreen() {
             }
           }}
         />
-      </>
+      </KeyboardAvoidingView>
     );
   }
 

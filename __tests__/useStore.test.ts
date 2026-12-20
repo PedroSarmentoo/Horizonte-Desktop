@@ -25,6 +25,21 @@ describe('useStore hook', () => {
     expect(NotificationService.cancelLegacyReminders).toHaveBeenCalledTimes(2);
   });
 
+  it('recarregar os dados durante um lançamento não apaga o lançamento (sincronização com a nuvem)', async () => {
+    await AsyncStorage.setItem('@horizonte:accounts', JSON.stringify([{ id: 'bank', name: 'Banco', type: 'corrente', balance: 0, color: '#000', icon: 'wallet' }]));
+    const { result } = renderHook(() => useStore());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const accountId = 'bank';
+    await act(async () => {
+      const adding = result.current.addTransaction({ description: 'Café', amount: 10, type: 'despesa', date: new Date().toISOString(), accountId, paid: true, recurrence: 'unica' });
+      const reloading = result.current.reloadData();
+      await Promise.all([adding, reloading]);
+    });
+    expect(result.current.transactions.some(t => t.description === 'Café')).toBe(true);
+    const stored = JSON.parse((await AsyncStorage.getItem('@horizonte:transactions')) || '[]');
+    expect(stored.some((t: any) => t.description === 'Café')).toBe(true);
+  });
+
   it('protege lançamentos vinculados ao excluir ou trocar o tipo de uma conta', async () => {
     const accounts = [
       { id: 'bank', name: 'Banco', type: 'corrente' as const, balance: 0, color: '#000', icon: 'wallet' },

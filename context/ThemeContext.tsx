@@ -59,7 +59,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.setItem(PRIMARY_COLOR_KEY, color)
   }
 
-  const activeScheme = themeMode === 'system' ? systemScheme : themeMode
+  // O visual "Bento" (PC e celular) só existe em versão escura: enquanto não houver paleta clara, o app fica sempre escuro.
+  // Para voltar a respeitar a escolha do Menu → Tema, troque `FORCE_DARK` por false.
+  const FORCE_DARK = true
+  const activeScheme: 'light' | 'dark' = FORCE_DARK ? 'dark' : themeMode === 'system' ? systemScheme : themeMode
   const colors = getThemeColors(activeScheme, primaryColor)
   const isDark = activeScheme === 'dark'
 

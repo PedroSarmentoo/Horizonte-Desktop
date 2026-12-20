@@ -1,11 +1,36 @@
 // components/bento.tsx — blocos reutilizáveis do visual "Bento" (direção A aprovada em 20/12/2026)
 import React, { useState } from 'react'
-import { View, Text, StyleSheet, ViewStyle, StyleProp, LayoutChangeEvent } from 'react-native'
+import { View, Text, StyleSheet, ViewStyle, StyleProp, LayoutChangeEvent, Platform, Dimensions, PixelRatio, useWindowDimensions } from 'react-native'
 import Svg, { Circle, Path, Defs, LinearGradient, Stop, Line, Rect, Text as SvgText } from 'react-native-svg'
 import { useTheme } from '@/hooks/useTheme'
 
 /** Largura (já dividida pela escala de fonte) a partir da qual as telas usam a grade em blocos. */
 export const BENTO_WIDE = 1100
+
+/** Layout largo (PC): grade de 12 colunas em CSS grid. Só existe na web; no celular e em janelas estreitas vale o layout compacto. */
+export function isBentoWide() {
+  return Platform.OS === 'web' && Dimensions.get('window').width / PixelRatio.getFontScale() >= BENTO_WIDE
+}
+/** Mesma regra, mas reativa ao tamanho da janela (para componentes que escolhem tamanhos). */
+export function useBentoWide() {
+  const { width, fontScale } = useWindowDimensions()
+  return Platform.OS === 'web' && width / fontScale >= BENTO_WIDE
+}
+
+/**
+ * Grade de blocos. No PC: 12 colunas (CSS grid). No celular: coluna única com quebra de linha
+ * (cada `span` abaixo decide se o bloco ocupa a linha toda ou metade dela).
+ */
+export const grid = (extra?: object) => (isBentoWide()
+  ? { display: 'grid', gridTemplateColumns: 'repeat(12, minmax(0, 1fr))', gap: 16, ...extra }
+  : { flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'stretch', ...extra }) as any
+/**
+ * Largura de um bloco: `n` colunas de 12 no PC (e `rows` linhas); no celular `narrow` colunas de 12
+ * (12 = linha toda, 6 = metade). Por padrão só blocos de 3 colunas viram metade da linha.
+ */
+export const span = (n: number, rows?: number, narrow: number = n <= 3 ? 6 : 12) => (isBentoWide()
+  ? { gridColumn: `span ${n}`, ...(rows ? { gridRow: `span ${rows}` } : {}) }
+  : narrow >= 12 ? { width: '100%', minWidth: 0 } : { flexBasis: '46%', flexGrow: 1, flexShrink: 1, minWidth: 0 }) as any
 
 /** Cores de função: cada tipo de dado tem a sua, o laranja fica só para destaque/ação. */
 export const tone = {

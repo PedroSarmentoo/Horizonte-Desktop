@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, Platform, useWindowDimensions } from 'react-native';
-import { BENTO_WIDE } from '../bento';
 import { ReceberBento } from './ReceberBento';
 import { useTheme } from '@/hooks/useTheme';
 import { useStoreContext } from '@/context/StoreContext';
@@ -14,7 +13,7 @@ const NONE = '';
 export function ReceberScreen() {
   const { colors } = useTheme();
   const { width: winWidth, fontScale } = useWindowDimensions();
-  const wide = Platform.OS === 'web' && winWidth / fontScale >= BENTO_WIDE;
+  const wide = true; // Bento escuro também no celular
   const { accounts, tags, addTransaction, today } = useStoreContext();
   const [list, setList] = useState<Receivable[]>([]);
   const listRef = useRef<Receivable[]>([]);

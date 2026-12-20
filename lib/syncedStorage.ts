@@ -30,14 +30,13 @@ const AsyncStorage = {
   getItem: (key: string) => RawAsyncStorage.getItem(key),
   async getAllKeys() { return visible(await RawAsyncStorage.getAllKeys()); },
   multiGet: (keys: readonly string[]) => RawAsyncStorage.multiGet(keys),
-  setItem: (key: string, value: string) => cloudSync.enqueue(() => RawAsyncStorage.setItem(key, value)).then(() => cloudSync.track({ set: [key] })),
-  removeItem: (key: string) => cloudSync.enqueue(() => RawAsyncStorage.removeItem(key)).then(() => cloudSync.track({ remove: [key] })),
-  multiSet: (pairs: readonly (readonly [string, string])[]) => cloudSync.enqueue(() => RawAsyncStorage.multiSet(pairs.map(([k, v]) => [k, v] as [string, string]))).then(() => cloudSync.track({ set: pairs.map(([k]) => k) })),
-  multiRemove: (keys: readonly string[]) => cloudSync.enqueue(() => RawAsyncStorage.multiRemove([...keys])).then(() => cloudSync.track({ remove: keys })),
+  setItem: (key: string, value: string) => cloudSync.write(() => RawAsyncStorage.setItem(key, value), { set: [key] }),
+  removeItem: (key: string) => cloudSync.write(() => RawAsyncStorage.removeItem(key), { remove: [key] }),
+  multiSet: (pairs: readonly (readonly [string, string])[]) => cloudSync.write(() => RawAsyncStorage.multiSet(pairs.map(([k, v]) => [k, v] as [string, string])), { set: pairs.map(([k]) => k) }),
+  multiRemove: (keys: readonly string[]) => cloudSync.write(() => RawAsyncStorage.multiRemove([...keys]), { remove: keys }),
   async clear() {
     const keys = visible(await RawAsyncStorage.getAllKeys());
-    await cloudSync.enqueue(() => RawAsyncStorage.multiRemove(keys));
-    await cloudSync.track({ remove: keys });
+    await cloudSync.write(() => RawAsyncStorage.multiRemove(keys), { remove: keys });
   },
 };
 

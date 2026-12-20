@@ -4,10 +4,8 @@ import { View, Text, TouchableOpacity, TextInput } from 'react-native'
 import { Account } from '@/constants/types'
 import { formatCurrency } from '@/lib/utils'
 import { paidOf, pendingOf, Receivable, ReceivablesSummary } from '@/lib/receivables'
-import { Bar, GradientBg, P, Pill, Ring, mix } from '../bento'
+import { Bar, GradientBg, P, Pill, Ring, grid, mix, span, useBentoWide } from '../bento'
 
-const grid = (extra?: object) => ({ display: 'grid', gridTemplateColumns: 'repeat(12, minmax(0, 1fr))', gap: 16, ...extra }) as any
-const span = (n: number) => ({ gridColumn: `span ${n}` }) as any
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 const dayLabel = (key: string) => `${key.slice(8, 10)} ${MONTHS[Number(key.slice(5, 7)) - 1] || ''}`
 const PERSON_COLORS = [P.cat[1], P.cat[2], P.cat[3], P.cat[4], P.cat[0]]
@@ -24,8 +22,9 @@ export interface ReceberBentoProps {
 
 export function ReceberBento(p: ReceberBentoProps) {
   const { list, summary, banks, receiving, form, setForm, setReceiving, none } = p
+  const wide = useBentoWide()
   const [tab, setTab] = useState<'pendentes' | 'recebidos' | 'todos'>('pendentes')
-  const card = { backgroundColor: P.card, borderColor: P.line, borderWidth: 1, borderRadius: 24, padding: 22, gap: 10, minWidth: 0, overflow: 'hidden' as const }
+  const card = { backgroundColor: P.card, borderColor: P.line, borderWidth: 1, borderRadius: 24, padding: wide ? 22 : 18, gap: 10, minWidth: 0, overflow: 'hidden' as const }
   const lbl = { color: P.muted, fontSize: 13, fontWeight: '600' as const }
   const ratio = summary.original > 0 ? summary.paid / summary.original : 0
   const openCount = list.filter(r => pendingOf(r) > 0).length
@@ -53,7 +52,7 @@ export function ReceberBento(p: ReceberBentoProps) {
   return (
     <View style={{ gap: 16 }}>
       <View>
-        <Text style={{ color: P.text, fontSize: 30, fontWeight: '800' }}>A receber</Text>
+        <Text accessibilityRole="header" style={{ color: P.text, fontSize: wide ? 30 : 26, fontWeight: '800' }}>A receber</Text>
         <Text style={{ color: P.muted, fontSize: 14, marginTop: 2 }}>Quem te deve e quanto já foi recebido. Ao receber, você pode lançar como receita na conta escolhida.</Text>
       </View>
       {!!p.message && <Text accessibilityRole="alert" style={{ color: P.text2, fontSize: 13 }}>{p.message}</Text>}
@@ -63,7 +62,7 @@ export function ReceberBento(p: ReceberBentoProps) {
         <View style={[card, span(5), { borderColor: P.heroLine }]}>
           <GradientBg from={P.heroA} to={P.card} />
           <Text style={[lbl, { color: P.accentSoft }]}>Total a receber</Text>
-          <Text accessibilityLabel={`Pendente: ${formatCurrency(summary.pending)}`} style={{ color: P.text, fontSize: 56, fontWeight: '800', letterSpacing: -1 }}>{formatCurrency(summary.pending)}</Text>
+          <Text accessibilityLabel={`Pendente: ${formatCurrency(summary.pending)}`} numberOfLines={1} adjustsFontSizeToFit style={{ color: P.text, fontSize: wide ? 56 : 40, fontWeight: '800', letterSpacing: -1 }}>{formatCurrency(summary.pending)}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <Pill color={P.up}>{formatCurrency(summary.paid)} já recebido</Pill>
             <Text style={{ color: P.muted, fontSize: 13 }}>de {formatCurrency(summary.original)}</Text>
@@ -73,7 +72,7 @@ export function ReceberBento(p: ReceberBentoProps) {
             {([['Cobrado', formatCurrency(summary.original), P.text], ['Recebido', formatCurrency(summary.paid), P.up], ['Em aberto', `${openCount} ${openCount === 1 ? 'cobrança' : 'cobranças'}`, P.text]] as const).map(([l, v, c]) => (
               <View key={l} accessibilityLabel={l === 'Em aberto' ? undefined : `${l}: ${v}`} accessible={l !== 'Em aberto'} style={{ flex: 1, backgroundColor: P.bg + 'AA', borderRadius: 16, padding: 12, minWidth: 0 }}>
                 <Text style={{ color: P.muted, fontSize: 12 }}>{l}</Text>
-                <Text numberOfLines={1} style={{ color: c, fontSize: 16, fontWeight: '800' }}>{v}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: c, fontSize: wide ? 16 : 14, fontWeight: '800' }}>{v}</Text>
               </View>
             ))}
           </View>
@@ -97,7 +96,7 @@ export function ReceberBento(p: ReceberBentoProps) {
         </View>
 
         {/* Anel */}
-        <View style={[card, span(3), { alignItems: 'center' }]}>
+        <View style={[card, span(3, undefined, 12), { alignItems: 'center' }]}>
           <Text style={[lbl, { alignSelf: 'flex-start' }]}>Recebido</Text>
           <View style={{ marginTop: 6 }}><Ring value={ratio} size={130} stroke={12} color={P.up} label={`${Math.round(ratio * 100)}%`} /></View>
           <Text style={{ color: P.muted, fontSize: 13 }}>do combinado</Text>
@@ -172,7 +171,7 @@ export function ReceberBento(p: ReceberBentoProps) {
         {/* Nova cobrança */}
         <View style={[card, span(12)]}>
           <Text style={lbl}>Nova cobrança</Text>
-          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+          <View style={{ flexDirection: wide ? 'row' : 'column', gap: 10, alignItems: wide ? 'center' : 'stretch' }}>
             {field('Pessoa', form.person, person => setForm({ ...form, person }), 2)}
             {field('Descrição', form.description, description => setForm({ ...form, description }), 3)}
             {field('Origem (opcional)', form.origin, origin => setForm({ ...form, origin }), 2)}

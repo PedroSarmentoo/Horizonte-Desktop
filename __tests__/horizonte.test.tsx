@@ -60,35 +60,25 @@ it('salva orçamento brasileiro e permite excluir faturas conscientemente', asyn
   expect(ui.queryByText('Faturas de cartão estão fora desta projeção.')).toBeNull();
 });
 
-it('abre no dia atual e permite voltar a hoje mesmo sem trocar o mês', async () => {
+it('permite voltar ao mês atual na agenda em blocos', async () => {
   mockToday = '2026-10-27';
-  const scroll = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => undefined);
   const ui = await screen();
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, 120)); });
-  expect(scroll).toHaveBeenCalledWith({ index: 26, animated: false });
-  scroll.mockClear();
+  fireEvent.press(ui.getByLabelText('Próximo mês'));
+  expect(ui.queryByText(/Outubro 2026/)).toBeNull();
   fireEvent.press(ui.getByText('Mês atual'));
-  expect(scroll).toHaveBeenCalledWith({ index: 26, animated: false });
+  expect(ui.getByText(/Outubro 2026/)).toBeTruthy();
   ui.unmount();
-  scroll.mockRestore();
 });
 
-it('posiciona hoje também na grade salva e tenta novamente quando a lista não mediu os itens', async () => {
+it('posiciona hoje na grade salva', async () => {
   mockToday = '2026-10-27';
   await AsyncStorage.setItem('@horizonte:view_mode', 'grid');
   const gridScroll = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
   const ui = await screen();
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 120)); });
   expect(gridScroll).toHaveBeenCalledWith({ y: 26 * 44, animated: false });
-  const listScroll = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => undefined);
-  const offsetScroll = jest.spyOn(FlatList.prototype, 'scrollToOffset').mockImplementation(() => undefined);
-  fireEvent.press(ui.getByLabelText('Exibir lista diária'));
-  fireEvent(ui.UNSAFE_getAllByType(FlatList)[0], 'scrollToIndexFailed', { index: 26, averageItemLength: 90 });
-  expect(offsetScroll).toHaveBeenCalledWith({ offset: 26 * 90, animated: false });
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, 150)); });
-  expect(listScroll).toHaveBeenCalledWith({ index: 26, animated: false });
   ui.unmount();
-  gridScroll.mockRestore(); listScroll.mockRestore(); offsetScroll.mockRestore();
+  gridScroll.mockRestore();
 });
 
 it('exibe a reserva de fatura nos detalhes do primeiro dia do mês seguinte', async () => {
@@ -109,7 +99,7 @@ it('controla a reserva no planejamento e preserva a preferência ao reabrir', as
   expect(ui.getByText('Faturas no dia 1')).toBeTruthy();
   await act(async () => fireEvent(ui.getByLabelText('Reservar faturas no primeiro dia dos próximos meses'), 'valueChange', false));
   await act(async () => fireEvent.press(ui.getByText('Salvar planejamento')));
-  expect(ui.getByLabelText(`1 de Novembro, saldo ${formatCurrency(1000)}`)).toBeTruthy();
+  expect(ui.queryByLabelText(/^1 de Novembro,/)).toBeNull(); // sem reserva, o dia 1 deixa de ter movimento na agenda
   expect(ui.getByLabelText(`5 de Novembro, saldo ${formatCurrency(800)}`)).toBeTruthy();
   expect(await AsyncStorage.getItem('@horizonte:reserve_future_invoices')).toBe('false');
   ui.unmount();

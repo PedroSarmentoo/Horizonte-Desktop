@@ -57,17 +57,24 @@ export function createCloudSync(raw: RawStore, cloud: CloudApi, { now = () => Da
 
   // ---------- gravações locais (chamadas pelo armazenamento com espelho) ----------
 
+  async function mark(change: { set?: readonly string[]; remove?: readonly string[] }) {
+    const s = await loadState();
+    for (const key of change.set || []) if (!isReserved(key)) s.dirty[key] = 'set';
+    for (const key of change.remove || []) {
+      if (isReserved(key)) continue;
+      if (s.versions[key] !== undefined) s.dirty[key] = 'remove'; else delete s.dirty[key];
+    }
+    await saveState();
+  }
+
   /** Registra mudanças já feitas no armazenamento local e agenda o envio. */
   function track(change: { set?: readonly string[]; remove?: readonly string[] }): Promise<void> {
-    return enqueue(async () => {
-      const s = await loadState();
-      for (const key of change.set || []) if (!isReserved(key)) s.dirty[key] = 'set';
-      for (const key of change.remove || []) {
-        if (isReserved(key)) continue;
-        if (s.versions[key] !== undefined) s.dirty[key] = 'remove'; else delete s.dirty[key];
-      }
-      await saveState();
-    }).then(() => { void pushSoon(); });
+    return enqueue(() => mark(change)).then(() => { void pushSoon(); });
+  }
+
+  /** Grava e registra a mudança no MESMO passo da fila: nenhum download entra entre a gravação e a marca de pendente. */
+  function write(job: () => Promise<unknown>, change: { set?: readonly string[]; remove?: readonly string[] }): Promise<void> {
+    return enqueue(async () => { await job(); await mark(change); }).then(() => { void pushSoon(); });
   }
 
   // ---------- nuvem ----------
@@ -180,6 +187,7 @@ export function createCloudSync(raw: RawStore, cloud: CloudApi, { now = () => Da
 
   return {
     track,
+    write,
     sync,
     enqueue,
     status: () => ({ ...status, conflicts: [...status.conflicts] }),

@@ -7,12 +7,12 @@ import { formatCurrency, getInvoiceForTx } from '@/lib/utils'
 import { financialDate } from '@/lib/financialDate'
 import { EMPTY_PROJECT, FinancialIndex } from '@/lib/financialIndex'
 import { Account, Goal, Project, TabType, Transaction } from '@/constants/types'
-import { AreaLine, Bar, GradientBg, P, Ring, Spark, mix } from '../bento'
+import { cloudBridge } from '@/lib/cloudBridge'
+import type { SyncStatus } from '@/lib/cloudSync'
+import { AreaLine, Bar, GradientBg, P, Ring, Spark, grid, mix, span, useBentoWide } from '../bento'
 
 type Nav = (tab: TabType, accountId?: string) => void
 const money = (v: number) => formatCurrency(v)
-const grid = (extra?: object) => ({ display: 'grid', gridTemplateColumns: 'repeat(12, minmax(0, 1fr))', gap: 16, ...extra }) as any
-const span = (n: number, rows?: number) => ({ gridColumn: `span ${n}`, ...(rows ? { gridRow: `span ${rows}` } : {}) }) as any
 
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
@@ -89,8 +89,15 @@ function Card({ children, style, tint, radius = 24 }: { children: React.ReactNod
 }
 
 function Header({ month, today, onPrev, onNext }: { month: string; today: string; onPrev: () => void; onNext: () => void }) {
+  const wide = useBentoWide()
   const [status, setStatus] = useState<any>(null)
-  useEffect(() => { if (Platform.OS === 'web') fetch('/api/cloud/status').then(r => r.json()).then(setStatus, () => undefined) }, [])
+  useEffect(() => {
+    if (Platform.OS === 'web') { fetch('/api/cloud/status').then(r => r.json()).then(setStatus, () => undefined); return }
+    if (!cloudBridge) return
+    const stop = cloudBridge.sync.subscribe((s: SyncStatus) => setStatus(s))
+    void cloudBridge.sync.refreshStatus().then(setStatus, () => undefined)
+    return stop
+  }, [])
   const label = financialDate(`${month}-01`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }).replace(' de ', ' ')
   const now = financialDate(today)
   const initials = status?.email ? String(status.email).split('@')[0].split(/[._-]/).filter(Boolean).slice(0, 2).map((p: string) => p[0].toUpperCase()).join('') : 'H'
@@ -102,20 +109,26 @@ function Header({ month, today, onPrev, onNext }: { month: string; today: string
     else if (status.lastSync) { chip = `Nuvem sincronizada · ${new Date(status.lastSync).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; dot = P.up }
     else { chip = 'Nuvem ativa'; dot = P.up }
   }
-  return <View style={s.header}>
-    <View testID="saldos-month-card" style={s.monthPill}>
+  return <View style={[s.header, !wide && { flexDirection: 'column', alignItems: 'stretch', gap: 12 }]}>
+    <View testID="saldos-month-card" style={[s.monthPill, !wide && { alignSelf: 'stretch' }]}>
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Mês anterior" onPress={onPrev} style={s.round}><Ionicons name="chevron-back" size={18} color={P.text2} /></TouchableOpacity>
-      <Text accessibilityRole="header" style={s.monthText}>{label}</Text>
+      <Text accessibilityRole="header" numberOfLines={1} style={[s.monthText, !wide && { flex: 1, minWidth: 0 }]}>{label}</Text>
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Próximo mês" onPress={onNext} style={s.round}><Ionicons name="chevron-forward" size={18} color={P.text2} /></TouchableOpacity>
     </View>
-    <Text style={{ fontSize: 14, color: P.muted }}>Hoje · {WEEKDAYS_LONG[now.getDay()]}, {now.getDate()}</Text>
-    <View style={{ flex: 1 }} />
-    <View style={s.chip}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: dot }} /><Text style={{ fontSize: 13, color: P.text2 }}>{chip}</Text></View>
-    <View style={s.avatar}><Text style={{ fontSize: 15, fontWeight: '700', color: P.text }}>{initials}</Text></View>
+    {wide ? <>
+      <Text style={{ fontSize: 14, color: P.muted }}>Hoje · {WEEKDAYS_LONG[now.getDay()]}, {now.getDate()}</Text>
+      <View style={{ flex: 1 }} />
+      <View style={s.chip}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: dot }} /><Text style={{ fontSize: 13, color: P.text2 }}>{chip}</Text></View>
+      <View style={s.avatar}><Text style={{ fontSize: 15, fontWeight: '700', color: P.text }}>{initials}</Text></View>
+    </> : <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+      <Text numberOfLines={1} style={{ fontSize: 13, color: P.muted, flexShrink: 0 }}>Hoje · {WEEKDAYS[now.getDay()]}, {now.getDate()}</Text>
+      <View style={[s.chip, { paddingHorizontal: 12, paddingVertical: 6, flexShrink: 1 }]}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: dot }} /><Text numberOfLines={1} style={{ fontSize: 12, color: P.text2, flexShrink: 1 }}>{chip}</Text></View>
+    </View>}
   </View>
 }
 
 function Hero({ index, month, summary, totalExpenses }: { index: FinancialIndex; month: string; summary: ReturnType<FinancialIndex['summary']>; totalExpenses: number }) {
+  const wide = useBentoWide()
   const { points, solidUntil, days } = useMemo(() => monthSeries(index, month), [index, month])
   const net = summary.income - summary.expense
   const current = index.todayKey.slice(0, 7)
@@ -136,34 +149,35 @@ function Hero({ index, month, summary, totalExpenses }: { index: FinancialIndex;
   const projected = month >= current ? index.projectedBalance(month) : index.closingBalance(month)
   const [int, cents] = (() => { const t = money(index.totalBalance); const m = t.match(/,\d+$/); return [t.replace(/,\d+$/, ''), m ? m[0] : ''] })()
   const neg = index.totalBalance < 0
-  return <View testID="saldos-summary" style={[s.hero, span(5, 2)]}>
+  return <View testID="saldos-summary" style={[s.hero, span(5, 2), !wide && { padding: 20, borderRadius: 24 }]}>
     <GradientBg from={P.heroA} to={P.card} stop={0.55} radius={28} />
     <Text style={{ fontSize: 14, color: P.accentSoft, fontWeight: '600' }}>Saldo realizado hoje</Text>
     <Text accessibilityLabel={money(index.totalBalance)} style={{ marginTop: 4, color: neg ? P.downSoft : P.text }}>
-      <Text style={{ fontSize: 26, fontWeight: '600', color: P.text2 }}>R$ </Text>
-      <Text style={{ fontSize: 68, fontWeight: '800', letterSpacing: -2 }}>{int.replace('R$', '').trim()}</Text>
-      <Text style={{ fontSize: 30, fontWeight: '700', color: P.text2 }}>{cents}</Text>
+      <Text style={{ fontSize: wide ? 26 : 18, fontWeight: '600', color: P.text2 }}>R$ </Text>
+      <Text style={{ fontSize: wide ? 68 : 42, fontWeight: '800', letterSpacing: wide ? -2 : -1 }}>{int.replace('R$', '').trim()}</Text>
+      <Text style={{ fontSize: wide ? 30 : 20, fontWeight: '700', color: P.text2 }}>{cents}</Text>
     </Text>
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 10, flexWrap: 'wrap' }}>
       <View style={{ backgroundColor: net >= 0 ? P.upBg : P.downBg, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 }}><Text style={{ fontSize: 13, fontWeight: '700', color: net >= 0 ? P.upSoft : P.downSoft }}>{net >= 0 ? '▲' : '▼'} {money(Math.abs(net))} no mês</Text></View>
       <Text style={{ fontSize: 13, color: P.muted }}>{month >= current ? `projetado para ${days}/${month.slice(5, 7)}: ${money(projected)}` : `saldo no fim do mês: ${money(projected)}`}</Text>
     </View>
     <View style={{ marginTop: 18 }}>
-      <AreaLine points={points} solidUntil={solidUntil} color={P.accent} projColor={P.accentSoft} height={150} marks={marks} todayLabel={month === current ? 'hoje' : undefined} />
+      <AreaLine points={points} solidUntil={solidUntil} color={P.accent} projColor={P.accentSoft} height={wide ? 150 : 120} marks={marks} todayLabel={month === current ? 'hoje' : undefined} />
     </View>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 2, gap: 8 }}>
       <Text style={s.axis}>1 {mon}</Text>
-      <Text style={[s.axis, { flexShrink: 1, textAlign: 'center' }]} numberOfLines={1}>{legend.map((l, i) => <Text key={i}>{i ? '  ·  ' : ''}<Text style={{ color: l.color }}>●</Text> {l.text}</Text>)}</Text>
+      {wide ? <Text style={[s.axis, { flexShrink: 1, textAlign: 'center' }]} numberOfLines={1}>{legend.map((l, i) => <Text key={i}>{i ? '  ·  ' : ''}<Text style={{ color: l.color }}>●</Text> {l.text}</Text>)}</Text> : null}
       <Text style={s.axis}>{days} {mon}</Text>
     </View>
-    <View style={{ flexDirection: 'row', gap: 12, marginTop: 'auto' as any, paddingTop: 20 }}>
-      <View style={s.mini}><Text style={{ fontSize: 12, color: P.muted }}>Receitas</Text><Text style={{ fontSize: 19, fontWeight: '700', color: P.upSoft, marginTop: 2 }}>{money(summary.income)}</Text></View>
-      <View style={s.mini}><Text style={{ fontSize: 12, color: P.muted }}>Despesas</Text><Text style={{ fontSize: 19, fontWeight: '700', color: P.downSoft, marginTop: 2 }}>{money(totalExpenses)}</Text></View>
+    <View style={{ flexDirection: 'row', gap: 12, marginTop: 'auto' as any, paddingTop: wide ? 20 : 16 }}>
+      <View style={s.mini}><Text style={{ fontSize: 12, color: P.muted }}>Receitas</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: wide ? 19 : 16, fontWeight: '700', color: P.upSoft, marginTop: 2 }}>{money(summary.income)}</Text></View>
+      <View style={s.mini}><Text style={{ fontSize: 12, color: P.muted }}>Despesas</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: wide ? 19 : 16, fontWeight: '700', color: P.downSoft, marginTop: 2 }}>{money(totalExpenses)}</Text></View>
     </View>
   </View>
 }
 
 function Insights({ index, month, summary, totalExpenses, accounts, onNavigate }: { index: FinancialIndex; month: string; summary: ReturnType<FinancialIndex['summary']>; totalExpenses: number; accounts: Account[]; onNavigate?: Nav }) {
+  const wide = useBentoWide()
   const totalIncome = summary.income + summary.pendingIncome
   const used = totalIncome > 0 ? totalExpenses / totalIncome : totalExpenses > 0 ? 1 : 0
   const left = totalIncome - totalExpenses
@@ -202,7 +216,7 @@ function Insights({ index, month, summary, totalExpenses, accounts, onNavigate }
     return items.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3)
   }, [index, accounts])
   return <>
-    <Card radius={28} style={[{ padding: 22, alignItems: 'center', gap: 10 }, span(3)]}>
+    <Card radius={28} style={[{ padding: 22, alignItems: 'center', gap: 10 }, span(3, undefined, 12)]}>
       <Text style={{ alignSelf: 'flex-start', fontSize: 14, fontWeight: '600', color: P.text2 }}>Renda usada</Text>
       <Ring value={used} size={150} stroke={13} color={used > 1 ? P.down : P.accent} label={`${Math.round(used * 100)}%`} sub={totalIncome > 0 ? 'da renda' : 'sem receitas'} labelScale={0.173} />
       <Text style={{ fontSize: 13, color: P.muted, textAlign: 'center' }}>{left >= 0 ? 'Sobram ' : 'Faltam '}<Text style={{ color: P.text, fontWeight: '700' }}>{money(Math.abs(left))}</Text> até o fim do mês</Text>
@@ -215,13 +229,13 @@ function Insights({ index, month, summary, totalExpenses, accounts, onNavigate }
           <View style={{ marginTop: 5 }}><Bar value={value / categories.total} color={P.cat[i % P.cat.length]} /></View>
         </View>)}</View>}
     </Card>
-    <Card radius={28} style={[{ paddingVertical: 22, paddingHorizontal: 24, gap: 14 }, span(7)]}>
+    <Card radius={28} style={[{ paddingVertical: 22, paddingHorizontal: wide ? 24 : 20, gap: 14 }, span(7)]}>
       <View style={s.between}>
         <Text style={{ fontSize: 14, fontWeight: '600', color: P.text2 }}>Próximos 14 dias</Text>
         <TouchableOpacity accessibilityRole="link" accessibilityLabel="Ver tudo em Horizonte" onPress={() => onNavigate?.('horizonte')}><Text style={s.link}>ver tudo</Text></TouchableOpacity>
       </View>
       {upcoming.length === 0 ? <Text style={{ fontSize: 13, color: P.muted }}>Nada previsto para os próximos 14 dias.</Text> :
-        <View style={{ flexDirection: 'row', gap: 12 }}>{upcoming.map(item => {
+        <View style={{ flexDirection: wide ? 'row' : 'column', gap: 12 }}>{upcoming.map(item => {
           const n = daysBetween(index.todayKey, item.date)
           return <View key={item.id} style={[s.upItem, item.hot && { borderColor: P.heroLine }]}>
             <Text style={{ fontSize: 12, color: item.hot ? P.accentSoft : P.muted }}>{dayLabel(item.date)}{item.hot && n > 0 ? ` · em ${n} dia${n > 1 ? 's' : ''}` : ''}</Text>
@@ -234,6 +248,7 @@ function Insights({ index, month, summary, totalExpenses, accounts, onNavigate }
 }
 
 function AccountTiles({ accounts, index, month, onNavigate, onAccount }: { accounts: Account[]; index: FinancialIndex; month: string; onNavigate?: Nav; onAccount: (a: Account) => void }) {
+  const wide = useBentoWide()
   return <>
     <View style={[s.between, span(12), { marginTop: 6 }]}>
       <Text accessibilityRole="header" style={{ fontSize: 16, fontWeight: '700', color: P.text }}>Contas e cartões</Text>
@@ -251,9 +266,9 @@ function AccountTiles({ accounts, index, month, onNavigate, onAccount }: { accou
       const open = card ? index.cardIndex.invoices.get(`${account.id}:${String(getInvoiceForTx(index.todayKey, account).value).slice(0, 4)}-${String(getInvoiceForTx(index.todayKey, account).value).slice(4)}`) : undefined
       const foot = [debt > invoice ? `de ${money(debt)} com parcelas` : '', limit > 0 ? `limite ${money(limit)}` : ''].filter(Boolean).join(' · ')
       return <TouchableOpacity key={account.id} accessibilityRole="button" accessibilityLabel={card ? `Abrir cartão ${account.name}` : `Ver lançamentos de ${account.name}`} onPress={() => onAccount(account)} style={span(3)}>
-        <Card tint={color} style={{ padding: 20, gap: 4, minHeight: 170, flex: 1 }}>
+        <Card tint={color} style={{ padding: wide ? 20 : 16, gap: 4, minHeight: wide ? 170 : 148, flex: 1 }}>
           <Text style={{ fontSize: 13, color: light, fontWeight: '600' }}>{account.name}</Text>
-          <Text style={{ fontSize: 26, fontWeight: '800', color: !card && balance < 0 ? P.downSoft : P.text, marginTop: 10 }}>{money(card ? invoice : balance)}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: wide ? 26 : 21, fontWeight: '800', color: !card && balance < 0 ? P.downSoft : P.text, marginTop: wide ? 10 : 6 }}>{money(card ? invoice : balance)}</Text>
           <Text style={{ fontSize: 12, color: P.muted }}>{card ? `fatura aberta${open ? ` · vence ${ddmm(open.due)}` : ''}` : TYPE_LABEL[account.type] || account.type}</Text>
           <View style={{ marginTop: 'auto' as any }}>
             {card ? <>
@@ -288,7 +303,7 @@ function Extras({ goals, projects, index, onNavigate, onProject, showTx }: { goa
       const saved = index.goalAmounts.get(goal.id) || 0
       const progress = goal.targetAmount > 0 ? Math.min(saved / goal.targetAmount, 1) : 0
       const tint = mix(goal.color, '#FFFFFF', 0.5)
-      return <TouchableOpacity key={goal.id} accessibilityRole="button" accessibilityLabel={`Gerenciar meta ${goal.name}`} onPress={() => onNavigate?.('metas', goal.id)} style={span(3)}>
+      return <TouchableOpacity key={goal.id} accessibilityRole="button" accessibilityLabel={`Gerenciar meta ${goal.name}`} onPress={() => onNavigate?.('metas', goal.id)} style={span(3, undefined, 12)}>
         <Card style={{ padding: 20, flexDirection: 'row', alignItems: 'center', gap: 16, flex: 1 }}>
           <Ring value={progress} size={84} stroke={9} color={goal.color} label={`${Math.round(progress * 100)}%`} labelScale={0.19} />
           <View style={{ flex: 1 }}>
@@ -303,7 +318,7 @@ function Extras({ goals, projects, index, onNavigate, onProject, showTx }: { goa
     {projects.map(project => {
       const stats = index.projects.get(project.id) || EMPTY_PROJECT
       const progress = project.targetBudget > 0 ? Math.min(stats.spent / project.targetBudget, 1) : 0
-      return <TouchableOpacity key={project.id} accessibilityRole="button" accessibilityLabel={`Abrir projeto ${project.name}`} onPress={() => onProject(project)} style={span(3)}>
+      return <TouchableOpacity key={project.id} accessibilityRole="button" accessibilityLabel={`Abrir projeto ${project.name}`} onPress={() => onProject(project)} style={span(3, undefined, 12)}>
         <Card style={{ padding: 20, gap: 8, justifyContent: 'center', flex: 1 }}>
           <Text numberOfLines={1} style={{ fontSize: 13, color: mix(project.color, '#FFFFFF', 0.5), fontWeight: '600' }}>Projeto · {project.name}</Text>
           <Text style={{ fontSize: 18, fontWeight: '700', color: P.text }}>{money(stats.spent)} <Text style={{ fontSize: 13, color: P.muted, fontWeight: '500' }}>de {money(project.targetBudget)}</Text></Text>

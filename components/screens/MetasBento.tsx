@@ -5,10 +5,8 @@ import { Ionicons } from '@expo/vector-icons'
 import { Goal } from '@/constants/types'
 import { formatCurrency } from '@/lib/utils'
 import { goalForecast } from '@/lib/financialDate'
-import { AreaLine, GradientBg, P, Pill, Ring, mix } from '../bento'
+import { AreaLine, GradientBg, P, Pill, Ring, grid, mix, span, useBentoWide } from '../bento'
 
-const grid = { display: 'grid', gridTemplateColumns: 'repeat(12, minmax(0, 1fr))', gap: 16 } as any
-const span = (n: number) => ({ gridColumn: `span ${n}` }) as any
 const money = (v: number) => formatCurrency(v)
 const card = { backgroundColor: P.card, borderColor: P.line, borderWidth: 1, borderRadius: 24, padding: 22, minWidth: 0, overflow: 'hidden' as const }
 
@@ -29,6 +27,7 @@ function Actions({ goal, onEdit, onDelete }: { goal: Goal; onEdit: Props['onEdit
 }
 
 export function MetasBento({ goals, getSaved, today, onNew, onEdit, onDelete }: Props) {
+  const wide = useBentoWide()
   const info = (g: Goal) => {
     const saved = getSaved(g.id)
     const remaining = Math.max(0, g.targetAmount - saved)
@@ -51,26 +50,26 @@ export function MetasBento({ goals, getSaved, today, onNew, onEdit, onDelete }: 
   const base = main.monthlyContribution
   const scen = base > 0 ? [Math.max(10, Math.round(base * 0.6 / 10) * 10), base, Math.round(base * 1.6 / 10) * 10] : []
 
-  return <View style={grid}>
-    <View style={[card, span(8), { backgroundColor: P.heroA, borderColor: P.heroLine, gap: 0 }]} testID="metas-principal">
+  return <View style={grid()}>
+    <View style={[card, span(8), { backgroundColor: P.heroA, borderColor: P.heroLine, gap: 0 }, !wide && { padding: 18 }]} testID="metas-principal">
       <GradientBg from={mix(color, '#000000', 0.78)} to={P.card} />
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={{ color: P.accentSoft, fontSize: 12, fontWeight: '700' }}>Meta principal</Text>
-          <Text style={{ color: P.text, fontSize: 30, fontWeight: '800', marginTop: 6 }} numberOfLines={1}>{main.name}</Text>
+          <Text style={{ color: P.text, fontSize: wide ? 30 : 24, fontWeight: '800', marginTop: 6 }} numberOfLines={1}>{main.name}</Text>
         </View>
         <View style={{ alignItems: 'flex-end', gap: 10 }}>
           <Pill color={P.up}>{m.remaining <= 0 ? 'Concluída' : `previsão: ${goalForecast(m.remaining, main.monthlyContribution, today)}`}</Pill>
           <Actions goal={main} onEdit={onEdit} onDelete={onDelete} />
         </View>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 34, marginTop: 22 }}>
-        <Ring value={m.pct} size={190} stroke={15} color={color} label={`${Math.round(m.pct * 100)}%`} labelScale={0.2} />
-        <View style={{ flex: 1 }}>
+      <View style={{ flexDirection: wide ? 'row' : 'column', alignItems: 'center', gap: wide ? 34 : 18, marginTop: 22 }}>
+        <Ring value={m.pct} size={wide ? 190 : 150} stroke={wide ? 15 : 13} color={color} label={`${Math.round(m.pct * 100)}%`} labelScale={0.2} />
+        <View style={wide ? { flex: 1 } : { alignSelf: 'stretch' }}>
           <Text style={{ color: P.muted, fontSize: 13 }}>guardado</Text>
-          <Text style={{ color: P.text, fontSize: 46, fontWeight: '800' }} numberOfLines={1}>{money(m.saved)}</Text>
+          <Text style={{ color: P.text, fontSize: wide ? 46 : 36, fontWeight: '800' }} numberOfLines={1} adjustsFontSizeToFit>{money(m.saved)}</Text>
           <Text style={{ color: P.muted, fontSize: 13 }}>de {money(main.targetAmount)} · faltam {money(m.remaining)}</Text>
-          <View style={{ flexDirection: 'row', gap: 12, marginTop: 18 }}>
+          <View style={{ flexDirection: 'row', gap: 12, marginTop: 18, flexWrap: 'wrap' }}>
             <View style={{ backgroundColor: P.bg, borderColor: P.line, borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 }}>
               <Text style={{ color: P.muted, fontSize: 12 }}>Aporte mensal</Text>
               <Text style={{ color: P.upSoft, fontWeight: '800', fontSize: 16 }}>+ {money(main.monthlyContribution)}</Text>

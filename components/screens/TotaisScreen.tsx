@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Modal, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Modal } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/hooks/useTheme';
 import { formatCurrency } from '@/lib/utils';
@@ -12,15 +12,13 @@ import { CategoryTransactionsModal } from '../CategoryTransactionsModal';
 import { PeriodBarChart } from '../PeriodBarChart';
 import Svg, { Circle, G } from 'react-native-svg';
 import { Transaction } from '@/constants/types';
-import { BENTO_WIDE, Bar, Grid, Pill, Ring, Spark, Tile, TileTitle, tone } from '../bento';
+import { Bar, Grid, Pill, Ring, Spark, Tile, TileTitle, tone } from '../bento';
 
 const MONTH_NAMES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const money = formatCurrency;
 
 export function TotaisScreen() {
   const { colors } = useTheme();
-  const { width, fontScale } = useWindowDimensions();
-  const wide = width / fontScale >= BENTO_WIDE; // PC: grade em blocos (Bento)
   const { transactions, showPending, setShowPending, totaisLayout, tags } = useStoreContext();
   const todayKey = useToday();
   const today = useMemo(() => financialDate(todayKey), [todayKey]);
@@ -71,22 +69,12 @@ export function TotaisScreen() {
       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Próximo período" onPress={() => movePeriod(1)} style={styles.navBtn}><Ionicons name="chevron-forward" size={22} color={colors.foreground} /></TouchableOpacity>
     </View>
     <TouchableOpacity accessibilityRole="switch" accessibilityState={{ checked: showPending }} accessibilityLabel="Incluir lançamentos previstos" onPress={() => setShowPending(!showPending)} style={[styles.pendingControl, { backgroundColor: colors.secondary, borderColor: colors.border }]}><Ionicons name={showPending ? 'calendar-outline' : 'checkmark-circle-outline'} size={18} color={colors.primary} /><Text style={[styles.pendingText, { color: colors.foreground }]}>{status}</Text></TouchableOpacity>
-    {wide ? <Grid>{totaisLayout.filter(section => section.visible).map(section => {
+    <Grid>{totaisLayout.filter(section => section.visible).map(section => {
       if (section.id === 'stats') return <WideStats key="stats" totals={totals} prev={prevTotals} period={period} refDate={refDate} />;
       if (section.id === 'category') return <WideCategory key="category" transactions={chartTransactions} tags={tags} selectedChart={selectedChart} setSelectedChart={setSelectedChart} onCategoryPress={setSelectedCategory} />;
       if (section.id === 'period') return <WidePeriod key="period" transactions={totals.transactions} period={period} refDate={refDate} />;
       return null;
-    })}</Grid> : <View>{totaisLayout.filter(section => section.visible).map(section => {
-      if (section.id === 'stats') return <View key="stats" style={wide ? styles.cell : undefined}><Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>Cálculos do período</Text><View style={[styles.stats, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Stat label="Performance" value={money(totals.performance)} status={totals.performance >= 0 ? 'Sobrou dinheiro' : 'Faltou dinheiro'} color={totals.performance >= 0 ? colors.success : colors.destructive} />
-        <Stat label="Economizado" value={`${totals.savingsPercent.toFixed(0)}%`} status={totals.savingsPercent > 0 ? 'Guardado' : 'Nada guardado'} color={colors.foreground} />
-        <Stat label="Custo de vida" value={money(totals.expense)} status={totals.expense > totals.income ? 'Acima da renda' : 'Dentro da renda'} color={colors.foreground} />
-        <Stat label="Diário médio" value={money(totals.dailyAverage)} status="Média de gastos" color={colors.foreground} last />
-      </View></View>;
-      if (section.id === 'category') return <View key="category" style={wide ? styles.cell : undefined}><CategoryDonutChart transactions={chartTransactions} title="Gastos por categoria" headerComponent={<View style={[styles.chartSelector, { backgroundColor: colors.secondary }]}>{(['debito', 'credito', 'total'] as TotalsChartFilter[]).map(value => <TouchableOpacity key={value} accessibilityRole="button" accessibilityState={{ selected: selectedChart === value }} accessibilityLabel={`Exibir gastos no ${value}`} style={[styles.chartSelectorBtn, selectedChart === value && { backgroundColor: colors.card }]} onPress={() => setSelectedChart(value)}><Text style={[styles.chartSelectorText, { color: selectedChart === value ? colors.foreground : colors.mutedForeground }]}>{value === 'debito' ? 'Débito' : value === 'credito' ? 'Crédito' : 'Total'}</Text></TouchableOpacity>)}</View>} onCategoryPress={setSelectedCategory} /></View>;
-      if (section.id === 'period') return <View key="period" style={wide ? styles.cell : undefined}><PeriodBarChart transactions={chartTransactions} period={period} refDate={refDate} title="Evolução dos gastos" /></View>;
-      return null;
-    })}</View>}
+    })}</Grid>
     {selectedCategory && <CategoryTransactionsModal category={selectedCategory} transactions={chartTransactions} onClose={() => setSelectedCategory(null)} />}
     <Modal visible={pickerOpen} transparent animationType="fade" onRequestClose={() => setPickerOpen(false)}><View style={styles.pickerOverlay}><View style={[styles.picker, { backgroundColor: colors.card, borderColor: colors.border }]}><View style={styles.pickerHeader}><TouchableOpacity accessibilityRole="button" accessibilityLabel="Ano anterior" style={styles.navBtn} onPress={() => setPickerYear(year => year - 1)}><Ionicons name="chevron-back" size={22} color={colors.foreground} /></TouchableOpacity><Text style={[styles.pickerTitle, { color: colors.foreground }]}>{period === 'mes' ? `Escolher mês de ${pickerYear}` : 'Escolher ano'}</Text><TouchableOpacity accessibilityRole="button" accessibilityLabel="Ano seguinte" style={styles.navBtn} onPress={() => setPickerYear(year => year + 1)}><Ionicons name="chevron-forward" size={22} color={colors.foreground} /></TouchableOpacity></View><View style={styles.pickerGrid}>{period === 'mes' ? MONTH_NAMES.map((month, index) => <TouchableOpacity key={month} accessibilityRole="button" accessibilityState={{ selected: refDate.getFullYear() === pickerYear && refDate.getMonth() === index }} style={[styles.pickerCell, refDate.getFullYear() === pickerYear && refDate.getMonth() === index && { backgroundColor: colors.primary }]} onPress={() => { setRefDate(new Date(pickerYear, index, 1, 12)); setPickerOpen(false); }}><Text style={{ color: refDate.getFullYear() === pickerYear && refDate.getMonth() === index ? '#FFF' : colors.foreground, fontWeight: '700' }}>{month.slice(0, 3)}</Text></TouchableOpacity>) : Array.from({ length: 12 }, (_, index) => pickerYear - 5 + index).map(year => <TouchableOpacity key={year} accessibilityRole="button" accessibilityState={{ selected: refDate.getFullYear() === year }} style={[styles.pickerCell, refDate.getFullYear() === year && { backgroundColor: colors.primary }]} onPress={() => { setRefDate(new Date(year, 0, 1, 12)); setPickerOpen(false); }}><Text style={{ color: refDate.getFullYear() === year ? '#FFF' : colors.foreground, fontWeight: '700' }}>{year}</Text></TouchableOpacity>)}</View><TouchableOpacity accessibilityRole="button" style={styles.closePicker} onPress={() => setPickerOpen(false)}><Text style={{ color: colors.primary, fontWeight: '800' }}>Fechar</Text></TouchableOpacity></View></View></Modal>
   </ScrollView>;

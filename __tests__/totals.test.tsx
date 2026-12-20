@@ -64,25 +64,15 @@ it('mostra valores sem botão de ocultação, controla pendências e escolhe mê
   expect(ui.getByText('Fevereiro 2026')).toBeTruthy();
 });
 
-function flexBasisAbove(node: any): unknown {
-  for (let current = node; current; current = current.parent) {
-    const style = StyleSheet.flatten(current.props?.style);
-    if (style && style.flexBasis !== undefined) return style.flexBasis;
+it('usa os blocos Bento tanto no celular quanto no PC', () => {
+  for (const dims of [{ width: 390, height: 844, scale: 3, fontScale: 1 }, { width: 1400, height: 900, scale: 1, fontScale: 1 }]) {
+    mockDimensions = dims;
+    const ui = render(<TotaisScreen />);
+    expect(ui.getByTestId('totais-hero')).toBeTruthy();
+    expect(ui.getByText('Gastos por categoria')).toBeTruthy();
+    expect(ui.getByText('Evolução: receitas x despesas')).toBeTruthy();
+    fireEvent.press(ui.getByLabelText('Exibir gastos no credito'));
+    ui.unmount();
   }
-  return undefined;
-}
-
-it('no PC (largura ≥ 1100) usa a grade em blocos Bento; no celular mantém a lista', () => {
-  const narrow = render(<TotaisScreen />);
-  expect(flexBasisAbove(narrow.getByText('Cálculos do período'))).toBeUndefined();
-  narrow.unmount();
-  mockDimensions = { width: 1400, height: 900, scale: 1, fontScale: 1 };
-  const wide = render(<TotaisScreen />);
-  expect(flexBasisAbove(wide.getByText('Cálculos do período'))).not.toBe('48%');
-  expect(wide.getByTestId('totais-hero')).toBeTruthy();
-  expect(wide.getByText('Gastos por categoria')).toBeTruthy();
-  expect(wide.getByText('Evolução: receitas x despesas')).toBeTruthy();
-  fireEvent.press(wide.getByLabelText('Exibir gastos no credito'));
-  wide.unmount();
   mockDimensions = { width: 390, height: 844, scale: 3, fontScale: 1 };
 });

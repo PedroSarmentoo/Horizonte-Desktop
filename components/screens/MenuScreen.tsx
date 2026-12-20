@@ -329,7 +329,7 @@ export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavig
     }
   }
 
-  const isBento = Platform.OS === 'web' && winWidth / fontScale >= 1100
+  const isBento = true // Bento escuro também no celular
   const divider = { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }
   const divided = (items: React.ReactNode[]) => items.map((item, i) => <View key={i} style={i ? divider : undefined}>{item}</View>)
 

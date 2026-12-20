@@ -122,3 +122,34 @@ it('sem nuvem configurada não faz nada', async () => {
   expect(s.enabled).toBe(false);
   expect(cloud.rows.size).toBe(0);
 });
+
+it('gravação feita enquanto a anterior sobe continua pendente e não é perdida no próximo download', async () => {
+  const m = make();
+  await m.sync.sync();
+  await write(m, 'k', 'v1');
+  const realPut = m.cloud.put.bind(m.cloud);
+  let release!: () => void;
+  const gate = new Promise<void>(r => { release = r; });
+  m.cloud.put = async (k, v, e) => { await gate; return realPut(k, v, e); }; // envio lento
+  const first = m.sync.sync();
+  await new Promise(r => setTimeout(r, 10));
+  const second = write(m, "k", "v2"); // o usuário grava de novo durante o envio
+  release();
+  await first; await second;
+  m.cloud.put = realPut;
+  await m.sync.sync();
+  expect(m.raw.data.k).toBe('v2');
+  expect(m.cloud.rows.get('k')?.value).toBe('v2');
+});
+
+it('download que entra na fila entre a gravação e o registro da mudança não apaga a gravação', async () => {
+  const cloud = fakeCloud(); cloud.rows.set('k', { value: 'antigo', version: 1 });
+  const m = make({}, cloud);
+  await m.sync.sync();
+  const pull = new Promise<void>(r => setTimeout(r, 0)).then(() => m.sync.sync());
+  await m.sync.write(() => { m.raw.data.k = 'novo'; return Promise.resolve(); }, { set: ['k'] });
+  await pull;
+  await m.sync.sync();
+  expect(m.raw.data.k).toBe('novo');
+  expect(m.cloud.rows.get('k')?.value).toBe('novo');
+});

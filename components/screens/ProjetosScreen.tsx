@@ -28,7 +28,7 @@ export function ProjetosScreen() {
   const insets = useSafeAreaInsets();
   const { width: windowWidth, fontScale } = useWindowDimensions();
   const wide = windowWidth / fontScale >= 1100; // PC: cartões em 2 colunas
-  const bento = Platform.OS === 'web' && wide; // PC: grade em blocos (protótipo Bento)
+  const bento = true; // Bento escuro também no celular (layout compacto dentro do componente)
   const { transactions, projects, getProjectStats, addProject, updateProject, deleteProject } = useStoreContext();
 
   const [modalVisible, setModalVisible] = useState(false);

@@ -553,9 +553,12 @@ export function useStore() {
     }
   }, [syncBalances]);
 
+  // Recarregar passa pela mesma fila das gravações financeiras: nunca lê nem "recupera" o diário no meio de um lançamento.
+  const reloadData = useCallback(() => enqueueFinancialWrite(loadData), [enqueueFinancialWrite, loadData]);
+
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    reloadData();
+  }, [reloadData]);
 
   const restoreBackup = useCallback(async (input: unknown) => {
     const data = await restoreBackupStorage(input);
@@ -1072,7 +1075,7 @@ export function useStore() {
     financialIndex,
     today,
     restoreBackup,
-    reloadData: loadData,
+    reloadData,
     transactions,
     accounts,
     projects,

@@ -1,13 +1,14 @@
 // components/addTransactionBento.tsx — layout PC (largo) do "Novo lançamento", igual ao protótipo Bento aprovado.
 // Toda a lógica (estado, validação, salvar) continua em app/add-transaction.tsx; aqui só há apresentação.
 import React, { useEffect, useMemo, useState } from 'react'
-import { View, Text, TouchableOpacity, TextInput, ScrollView, StyleSheet, ViewStyle } from 'react-native'
+import { View, Text, TouchableOpacity, TextInput, ScrollView, StyleSheet, ViewStyle, Platform, Pressable, useWindowDimensions } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { Account, Goal, Project, RecurrenceType, Tag, Transaction, TransactionType } from '@/constants/types'
 import { baseDescription } from '@/lib/descriptionMemory'
 import { MAX_RECURRENCES } from '@/lib/transactionInput'
 import { formatCurrency } from '@/lib/utils'
-import { GradientBg, P } from './bento'
+import { GradientBg, P, useBentoWide } from './bento'
 
 type TypeTheme = { fg: string; bg: string; ln: string; hg: string; label: string; acc: string; btn: string }
 const THEME: Record<TransactionType, TypeTheme> = {
@@ -79,6 +80,10 @@ type Pop = null | 'from' | 'to' | 'card' | 'inst' | 'goal' | 'proj' | 'cal'
 
 export function AddTransactionBento(p: AddTransactionBentoProps) {
   const t = THEME[p.type]
+  const { height: winH } = useWindowDimensions()
+  const wide = useBentoWide() // false no celular: formulário em uma coluna, tela cheia
+  const insets = useSafeAreaInsets()
+  const padX = wide ? 28 : 16
   const [pop, setPop] = useState<Pop>(null)
   const closePop = () => setPop(null)
   const togglePop = (k: Exclude<Pop, null>) => setPop(cur => (cur === k ? null : k))
@@ -155,18 +160,18 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
 
   return (
     <View style={s.root} testID="add-transaction-bento">
-      {pop !== null && <View style={s.backdrop} {...({ onClick: closePop } as any)} />}
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.scroll} pointerEvents={p.saving ? 'none' : 'auto'}>
-        <View style={s.modal}>
-          <View style={s.head}>
+      {pop !== null && <Pressable accessibilityLabel="Fechar menu" style={s.backdrop} onPress={closePop} />}
+      <View style={[s.scroll, wide ? { height: winH } : { padding: 0, alignItems: 'stretch', justifyContent: 'flex-start' }]} pointerEvents={p.saving ? 'none' : 'auto'}>
+        <View style={[s.modal, wide ? { maxHeight: winH - 48 } : { maxWidth: undefined, maxHeight: undefined, flex: 1, borderRadius: 0, borderWidth: 0 }]}>
+          <View style={[s.head, { paddingHorizontal: padX }, !wide && { paddingTop: insets.top + 12 }]}>
             <Text style={s.title}>{p.isEditing ? 'Editar lançamento' : 'Novo lançamento'}</Text>
-            <View style={s.kbd}><Text style={s.kbdText}>N</Text></View>
+            {wide && <View style={s.kbd}><Text style={s.kbdText}>N</Text></View>}
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Fechar lançamento" disabled={p.saving} accessibilityState={{ disabled: p.saving }} onPress={p.onClose} style={s.x}>
               <Ionicons name="close" size={18} color={P.muted} />
             </TouchableOpacity>
           </View>
 
-          <View style={[s.seg, { opacity: credit ? 0.5 : 1 }]} pointerEvents={credit ? 'none' : 'auto'}>
+          <View style={[s.seg, { marginHorizontal: padX, opacity: credit ? 0.5 : 1 }]} pointerEvents={credit ? 'none' : 'auto'}>
             {(['despesa', 'receita', 'transferencia'] as TransactionType[]).map(k => {
               const on = p.type === k
               return (
@@ -180,15 +185,16 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
           </View>
           {credit && <Text style={s.hint}>* Cartões aceitam apenas despesas</Text>}
 
-          <View style={s.body}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={s.bodyScroll} showsVerticalScrollIndicator>
+          <View style={[s.body, !wide && { flexDirection: 'column', paddingHorizontal: padX, gap: 16 }]}>
             {/* ---------- ESQUERDA: hero ---------- */}
-            <View style={[s.hero, { borderColor: t.ln }]}>
+            <View style={[s.hero, !wide && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' }, { borderColor: t.ln }]}>
               <GradientBg from={t.hg} to={P.card} stop={0.7} radius={26} />
               <Text style={s.lbl}>{t.label}</Text>
               <View style={s.amtRow}>
                 <Text style={s.amtPrefix}>R$</Text>
                 <TextInput
-                  style={[s.amtInput, { color: t.fg }, { outlineStyle: 'none' } as any]}
+                  style={[s.amtInput, !wide && { fontSize: 44 }, { color: t.fg }, { outlineStyle: 'none' } as any]}
                   accessibilityLabel="Valor do lançamento"
                   value={p.amount}
                   onChangeText={p.onAmountChange}
@@ -307,7 +313,7 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
             </View>
 
             {/* ---------- DIREITA: formulário ---------- */}
-            <View style={s.form}>
+            <View style={[s.form, !wide && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' }]}>
               {!credit && <AccountField k="from" caption={t.acc} acc={account} list={cashAccounts} onPick={p.setAccountId} label="Conta de origem" />}
               {p.type === 'transferencia' && (
                 <AccountField k="to" caption="PARA A CONTA" acc={targetAccount} list={cashAccounts.filter(a => a.id !== p.accountId)} onPick={p.setTargetAccountId} label="Conta de destino" />
@@ -422,18 +428,19 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
             </View>
           </View>
 
-          <View style={s.foot}>
-            <Text style={s.footHint}>Enter salva · Esc fecha</Text>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cancelar" disabled={p.saving} onPress={p.onClose} style={s.btnGhost}>
+          </ScrollView>
+          <View style={[s.foot, { paddingHorizontal: padX }, !wide && { paddingBottom: insets.bottom + 12 }]}>
+            {wide ? <Text style={s.footHint}>Enter salva · Esc fecha</Text> : <View style={{ flex: 0 }} />}
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cancelar" disabled={p.saving} onPress={p.onClose} style={[s.btnGhost, !wide && { paddingHorizontal: 18, minHeight: 48, justifyContent: 'center' }]}>
               <Text style={s.btnGhostText}>Cancelar</Text>
             </TouchableOpacity>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Salvar lançamento" accessibilityState={{ disabled: p.saving || p.loading, busy: p.saving }} disabled={p.saving || p.loading} onPress={p.onSubmit}
-              style={[s.btnPrimary, { backgroundColor: t.fg, opacity: p.saving ? 0.5 : 1 }]}>
+              style={[s.btnPrimary, !wide && { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 48 }, { backgroundColor: t.fg, opacity: p.saving ? 0.5 : 1 }]}>
               <Text style={s.btnPrimaryText}>{p.saving ? 'Salvando...' : p.isEditing ? 'Salvar alterações' : t.btn}</Text>
             </TouchableOpacity>
           </View>
         </View>
-      </ScrollView>
+      </View>
     </View>
   )
 }
@@ -525,9 +532,10 @@ function CalendarPop({ value, today, color, onConfirm }: { value: string; today:
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#08080A' },
-  backdrop: { position: 'fixed' as any, top: 0, left: 0, right: 0, bottom: 0, zIndex: 40 },
-  scroll: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  modal: { width: '100%', maxWidth: 880, backgroundColor: P.card, borderWidth: 1, borderColor: P.line, borderRadius: 32, ...({ boxShadow: '0 30px 80px rgba(0,0,0,.6)' } as any) },
+  backdrop: { position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as any, top: 0, left: 0, right: 0, bottom: 0, zIndex: 40 },
+  scroll: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, minHeight: 0 },
+  bodyScroll: { flexShrink: 1, minHeight: 0 },
+  modal: { width: '100%', maxWidth: 880, maxHeight: '100%', flexShrink: 1, overflow: 'hidden', backgroundColor: P.card, borderWidth: 1, borderColor: P.line, borderRadius: 32, ...({ boxShadow: '0 30px 80px rgba(0,0,0,.6)' } as any) },
   head: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 22, paddingHorizontal: 28 },
   title: { color: P.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
   kbd: { borderWidth: 1, borderColor: P.line, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 3 },
@@ -578,7 +586,7 @@ const s = StyleSheet.create({
   rowSub: { color: P.muted, fontSize: 12, textAlign: 'right' },
   popNote: { color: P.muted, fontSize: 11, paddingHorizontal: 12, paddingVertical: 6 },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  calPop: { position: 'absolute', top: '100%', marginTop: 8, left: 0, width: 320, zIndex: 60, backgroundColor: '#1D1D21', borderWidth: 1, borderColor: '#33333A', borderRadius: 20, padding: 14, ...({ boxShadow: '0 18px 40px rgba(0,0,0,.55)' } as any) },
+  calPop: { position: 'absolute', top: '100%', marginTop: 8, left: 0, width: '100%', maxWidth: 320, minWidth: 280, zIndex: 60, backgroundColor: '#1D1D21', borderWidth: 1, borderColor: '#33333A', borderRadius: 20, padding: 14, ...({ boxShadow: '0 18px 40px rgba(0,0,0,.55)' } as any) },
   calHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
   calNav: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   calTitle: { color: P.text, fontSize: 14, fontWeight: '800' },

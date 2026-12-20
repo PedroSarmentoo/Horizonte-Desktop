@@ -98,7 +98,7 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
       <View style={[styles.compactRoot, { backgroundColor: colors.background }]}>
         <View style={styles.page}>{children}</View>
         <TouchableOpacity
-          style={[styles.fab, { backgroundColor: colors.primary }]}
+          style={styles.fab}
           onPress={onAddClick}
           accessibilityRole="button"
           accessibilityLabel="Novo lançamento"
@@ -106,7 +106,7 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
         >
           <Ionicons name="add" size={28} color="#FFF" />
         </TouchableOpacity>
-        <View style={[styles.tabBar, { backgroundColor: colors.card, borderTopColor: colors.border }]} accessibilityRole="tablist">
+        <View style={styles.tabBar} accessibilityRole="tablist">
           <View style={styles.tabBarContent}>
             {SIDEBAR_ITEMS.filter(item => COMPACT_TABS.includes(item.id)).map(item => {
               const active = selected === item.id
@@ -120,8 +120,10 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
                   accessibilityState={{ selected: active }}
                   activeOpacity={0.7}
                 >
-                  <Ionicons name={item.icon as any} size={22} color={active ? colors.primary : colors.mutedForeground} />
-                  <Text style={[styles.tabLabel, { color: active ? colors.primary : colors.mutedForeground, fontWeight: active ? '700' : '500' }]}>{item.label}</Text>
+                  <View style={[styles.tabIcon, active && styles.itemActive]}>
+                    <Ionicons name={item.icon as any} size={21} color={active ? '#FF8A3D' : '#A1A1AA'} />
+                  </View>
+                  <Text style={[styles.tabLabel, { color: active ? '#FF8A3D' : '#A1A1AA', fontWeight: active ? '700' : '500' }]}>{item.label}</Text>
                 </TouchableOpacity>
               )
             })}
@@ -187,10 +189,11 @@ const styles = StyleSheet.create({
   itemActive: { backgroundColor: '#2A1A0C', borderWidth: 1, borderColor: '#5A3410' },
   root: { flex: 1, flexDirection: 'row' },
   compactRoot: { flex: 1 },
-  fab: { position: 'absolute', right: 16, bottom: 78, width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', elevation: 6, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 3 } },
-  tabBar: { borderTopWidth: StyleSheet.hairlineWidth },
+  fab: { position: 'absolute', right: 16, bottom: 86, width: 56, height: 56, borderRadius: 20, backgroundColor: '#FF6D00', alignItems: 'center', justifyContent: 'center', elevation: 8, shadowColor: '#FF6D00', shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
+  tabBar: { backgroundColor: '#0A0A0B', borderTopWidth: 1, borderTopColor: '#1F1F23' },
   tabBarContent: { flexDirection: 'row' },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 56, paddingVertical: 6, paddingHorizontal: 2, gap: 2 },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 60, paddingTop: 6, paddingBottom: 4, paddingHorizontal: 2, gap: 2 },
+  tabIcon: { width: 44, height: 30, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   tabLabel: { fontSize: 11 },
   brandName: { fontSize: 18, fontWeight: '700' },
   addText: { color: '#FFF', fontWeight: '700', fontSize: 14, flex: 1 },

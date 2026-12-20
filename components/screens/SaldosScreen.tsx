@@ -21,101 +21,13 @@ const EMPTY_TRANSACTIONS: Transaction[] = [];
 const monthLabel = (month: string) => financialDate(`${month}-01`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 const filterCount = (f: SaldosFilters) => Number(f.type !== 'todas') + Number(f.accountId !== 'todas') + Number(f.status !== 'todos') + Number(!!f.query.trim()) + Number(f.includeAdjustments);
 
-// No PC (web) não há como rolar uma lista horizontal com o mouse e a barra fica oculta; os cards quebram linha.
-function CardRow<T>({ data, keyExtractor, renderItem, initialNumToRender }: { data: T[]; keyExtractor: (item: T) => string; renderItem: (info: { item: T }) => React.ReactElement; initialNumToRender?: number }) {
-  if (Platform.OS === 'web') return <View style={styles.cardRow}>{data.map(item => <React.Fragment key={keyExtractor(item)}>{renderItem({ item })}</React.Fragment>)}</View>;
-  return <FlatList horizontal data={data} keyExtractor={keyExtractor} initialNumToRender={initialNumToRender} windowSize={3} showsHorizontalScrollIndicator={false} renderItem={renderItem} />;
-}
-
-// Blocos independentes da busca e paginação: digitar não reconstrói todos os cards.
-const OverviewSections = React.memo(function OverviewSections({ sections, index, month, today, accounts, projects, goals, colors, width, fontScale, onNavigate, onProject, onAccount }: {
-  sections: HomeSection[]; index: FinancialIndex; month: string; today: string; accounts: Account[]; projects: Project[]; goals: Goal[];
-  colors: ThemeColors; width: number; fontScale: number; onNavigate?: Props['onNavigate']; onProject: (project: Project) => void; onAccount: (account: Account) => void;
-}) {
-  const money = (value: number) => formatCurrency(value);
-  const text = { color: colors.foreground };
-  const muted = { color: colors.mutedForeground };
-  const surface = { backgroundColor: colors.card, borderColor: colors.border };
-  const activeProjects = useMemo(() => projects.filter(p => p.active !== false), [projects]);
-  const summary = index.summary(month);
-  const totalExpenses = (Math.round(summary.expense * 100) + Math.round(summary.pendingExpense * 100)) / 100;
-  const wide = false; // PC largo usa SaldosBento (grade de blocos); aqui fica só o layout de celular
-  const cell = (_id: string, node: React.ReactNode) => node;
-  return <View>
-    {sections.filter(s => s.visible).map(section => cell(section.id, (() => {
-      if (section.id === 'balance') return <View key={section.id} testID="saldos-summary" style={[styles.card, surface, { borderTopWidth: 4, borderTopColor: colors.primary }]}>
-        <Text style={[styles.label, muted]}>Saldo realizado hoje</Text>
-        <Text accessibilityLabel={money(index.totalBalance)} style={[styles.balance, { color: index.totalBalance < 0 ? colors.destructive : colors.foreground }]}>{money(index.totalBalance).replace(/,\d+$/, '')}<Text style={styles.cents}>{money(index.totalBalance).match(/,\d+$/)?.[0] || ''}</Text></Text>
-        <Text style={[styles.caption, muted]}>Resumo de {monthLabel(month)}</Text>
-        <View style={styles.stats}>
-          <View style={[styles.stat, width / fontScale < 340 && { flexBasis: '100%' }]}><Text style={[styles.caption, muted]}>Receitas realizadas</Text><Text style={[styles.value, text]}>{money(summary.income)}</Text></View>
-          <View style={[styles.stat, width / fontScale < 340 ? { flexBasis: '100%' } : { alignItems: 'flex-end' }]}><Text style={[styles.caption, muted]}>Todas as despesas</Text><Text style={[styles.value, text]}>{money(totalExpenses)}</Text></View>
-        </View>
-      </View>;
-      if (section.id === 'accounts') return <View key={section.id} style={[styles.section, { marginTop: 20 }]}>
-        <Text style={[styles.title, text]}>Contas e cartões — hoje</Text>
-        {accounts.length === 0 ? <TouchableOpacity accessibilityRole="button" onPress={() => onNavigate?.('contas')}><Text style={text}>Cadastre sua primeira conta</Text></TouchableOpacity> :
-          (() => {
-            const renderAccount = (account: typeof accounts[number], fixedWidth?: boolean) => {
-              const card = account.type === 'cartao_credito';
-            return <TouchableOpacity accessibilityRole="button" accessibilityLabel={card ? `Abrir cartão ${account.name}` : `Ver lançamentos de ${account.name}`} onPress={() => onAccount(account)} style={[styles.smallCard, surface, fixedWidth ? styles.accountCardWide : { width: Math.min(width - 32, 220) }]}>
-              <Ionicons name={account.icon as any} size={22} color={account.color} />
-              <Text style={[styles.label, text]}>{account.name}</Text>
-              {card && <Text style={[styles.caption, muted]}>Cartão de crédito</Text>}
-              <Text style={[styles.value, text]}>{money(card ? index.openInvoiceTotals.get(account.id) || 0 : index.balances.get(account.id) || 0)}</Text>
-              <Text style={[styles.caption, muted]}>{card ? 'Fatura a pagar' : 'Saldo realizado hoje'}</Text>
-              {card && <Text style={[styles.caption, muted]}>Total a pagar, com parcelas: {money(index.cardDebt.get(account.id) || 0)}</Text>}
-            </TouchableOpacity>;
-            };
-            return wide ? <View style={styles.accountGrid}>{accounts.map(a => <React.Fragment key={a.id}>{renderAccount(a, true)}</React.Fragment>)}</View>
-              : <CardRow data={accounts} keyExtractor={a => a.id} initialNumToRender={3} renderItem={({ item }) => renderAccount(item)} />;
-          })()}
-      </View>;
-      if (section.id === 'projects' && activeProjects.length) return <View key={section.id} style={styles.section}>
-        <Text style={[styles.title, text]}>Projetos — acumulado</Text>
-        <CardRow data={activeProjects} keyExtractor={p => p.id} initialNumToRender={2} renderItem={({ item: project }) => {
-          const stats = index.projects.get(project.id) || EMPTY_PROJECT;
-          const progress = project.targetBudget > 0 ? Math.min(stats.spent / project.targetBudget, 1) : 0;
-          return <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Abrir projeto ${project.name}`} onPress={() => onProject(project)} style={[styles.wideCard, surface, { width: Math.min(width - 48, 420) }]}>
-            <Text style={[styles.title, text]}>{project.name}</Text>
-            <Text style={[styles.caption, muted]}>Orçamento comprometido (realizado + previsto)</Text>
-            <View style={[styles.track, { backgroundColor: colors.border }]}><View style={[styles.fill, { width: `${progress * 100}%`, backgroundColor: stats.spent > project.targetBudget ? colors.destructive : project.color }]} /></View>
-            <Text style={[styles.label, text]}>Saldo realizado: {money(stats.realisedIncome - stats.realisedSpent)}</Text>
-            <Text style={[styles.caption, muted]}>Recebido: {money(stats.realisedIncome)} • Gasto realizado: {money(stats.realisedSpent)}</Text>
-            <Text style={[styles.caption, muted]}>Receitas previstas: {money(stats.income - stats.realisedIncome)} • Gastos previstos: {money(stats.spent - stats.realisedSpent)}</Text>
-            <Text style={[styles.caption, text]}>Orçamento restante: {money(project.targetBudget - stats.spent)}</Text>
-          </TouchableOpacity>;
-        }} />
-      </View>;
-      if (section.id === 'goals' && goals.length) return <View key={section.id} style={styles.section}>
-        <Text style={[styles.title, text]}>Metas — realizado até hoje</Text>
-        <CardRow data={goals} keyExtractor={g => g.id} initialNumToRender={2} renderItem={({ item: goal }) => {
-          const saved = index.goalAmounts.get(goal.id) || 0;
-          const progress = goal.targetAmount > 0 ? Math.min(saved / goal.targetAmount, 1) : 0;
-          return <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Gerenciar meta ${goal.name}`} onPress={() => onNavigate?.('metas', goal.id)} style={[styles.wideCard, surface, { width: Math.min(width - 48, 420) }]}>
-            <Text style={[styles.title, text]}>{goal.name}</Text>
-            <View style={[styles.track, { backgroundColor: colors.border }]}><View style={[styles.fill, { width: `${progress * 100}%`, backgroundColor: goal.color }]} /></View>
-            <Text style={[styles.label, text]}>Guardado: {money(saved)}</Text>
-            <Text style={[styles.caption, muted]}>Alvo: {money(goal.targetAmount)}</Text>
-            <Text style={[styles.caption, muted]}>Previsão: {goalForecast(goal.targetAmount - saved, goal.monthlyContribution, financialDate(today))}</Text>
-          </TouchableOpacity>;
-        }} />
-      </View>;
-      return null;
-    })()))}
-  </View>;
-});
-
 export function SaldosScreen({ viewStateRef, onNavigate }: Props) {
   const { colors } = useTheme();
-  const primaryRgb = colors.primary.replace('#', '').match(/.{2}/g)?.map(value => parseInt(value, 16)) || [0, 0, 0];
-  const monthForeground = primaryRgb[0] * 0.299 + primaryRgb[1] * 0.587 + primaryRgb[2] * 0.114 > 150 ? '#1A1A1A' : '#FFFFFF';
   const dimensions = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const width = dimensions.width - insets.left - insets.right;
   const fontScale = dimensions.fontScale;
-  const bento = Platform.OS === 'web' && width / fontScale >= BENTO_WIDE;
-  const monthInk = monthForeground;
+  const bento = width / fontScale >= BENTO_WIDE; // PC largo: mais respiro nas laterais
   const { accounts, transactions, tags, projects, goals, homeLayout, financialIndex: index, today, deleteTransaction, updateTransaction } = useStoreContext();
   const initial = useRef(viewStateRef?.current);
   const [month, setMonth] = useState(initial.current?.month || today.slice(0, 7));
@@ -195,20 +107,11 @@ export function SaldosScreen({ viewStateRef, onNavigate }: Props) {
       <TransactionItem transaction={tx} account={index.accountById.get(tx.accountId)} targetAccount={index.accountById.get(tx.targetAccountId || '')} selectedAccountId={filters.accountId} status={meta.status} tag={tagByLabel.get(tx.tag || '')} colors={colors} hideIcon swipeable rowRefs={rowRefs} onSwipeableWillOpen={onSwipeOpen} renderRightActions={renderActions} onConfirm={busyId ? undefined : confirmPayment} />
     </View>;
   }, [index, visibleTransactions, filters.accountId, tagByLabel, colors, rowRefs, onSwipeOpen, renderActions, busyId, confirmPayment]);
-  const blocks = { index, month, today, accounts, projects, goals, colors, width, fontScale, onNavigate, onProject: setSelectedProject, onAccount: openAccount };
   const showSection = (id: string) => homeLayout.find(sec => sec.id === id)?.visible ?? true;
   const header = <View style={styles.section}>
-    {bento ? <SaldosBento index={index} month={month} today={today} accounts={accounts} projects={projects.filter(p => p.active !== false)} goals={goals}
+    <SaldosBento index={index} month={month} today={today} accounts={accounts} projects={projects.filter(p => p.active !== false)} goals={goals}
       show={{ balance: showSection('balance'), accounts: showSection('accounts'), projects: showSection('projects'), goals: showSection('goals'), transactions: showSection('transactions') }}
-      onNavigate={onNavigate} onProject={setSelectedProject} onAccount={openAccount} navigateMonth={navigateMonth} /> : <>
-    <View testID="saldos-month-card" style={[styles.card, styles.monthCard, { backgroundColor: colors.primary, borderColor: colors.primary }]}>
-      <View style={styles.monthNavigation}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Mês anterior" onPress={() => navigateMonth(-1)} style={styles.iconButton}><Ionicons name="chevron-back" size={24} color={monthInk} /></TouchableOpacity>
-        <Text accessibilityRole="header" style={[styles.title, { color: monthInk, flex: 1, textAlign: 'center' }]}>{monthLabel(month)}</Text>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Próximo mês" onPress={() => navigateMonth(1)} style={styles.iconButton}><Ionicons name="chevron-forward" size={24} color={monthInk} /></TouchableOpacity>
-      </View>
-    </View>
-    <OverviewSections sections={layout.before} {...blocks} /></>}
+      onNavigate={onNavigate} onProject={setSelectedProject} onAccount={openAccount} navigateMonth={navigateMonth} />
     {layout.transactions && <View style={styles.section}>
       <View style={styles.toolbar}><Text style={[styles.title, { color: colors.foreground }]}>Lançamentos</Text><TouchableOpacity accessibilityRole="button" accessibilityLabel={`Filtrar lançamentos, ${activeCount} filtros ativos`} onPress={() => { setDraft(filters); setFilterOpen(true); }} style={[styles.iconButton, { paddingHorizontal: 16, borderRadius: 10, borderWidth: 1, borderColor: activeCount ? colors.primary : colors.border, backgroundColor: activeCount ? colors.primary + '1A' : colors.card }]}><Text style={{ color: activeCount ? colors.primary : colors.foreground, fontWeight: '600' }}>Filtros{activeCount ? ` (${activeCount})` : ''}</Text></TouchableOpacity></View>
       <Text style={[styles.caption, { color: colors.mutedForeground }]}>Filtros e busca alteram somente os lançamentos. O resumo acima considera todas as contas.</Text>
@@ -218,7 +121,6 @@ export function SaldosScreen({ viewStateRef, onNavigate }: Props) {
   </View>;
   const footer = <View style={styles.section}>
     {layout.transactions && (limit < filtered.length ? <TouchableOpacity accessibilityRole="button" onPress={() => setLimit(v => v + 20)} style={[styles.button, { backgroundColor: colors.card, borderColor: colors.border }]}><Text style={{ color: colors.foreground }}>Carregar mais 20 lançamentos</Text></TouchableOpacity> : filtered.length > 0 ? <Text style={[styles.caption, { color: colors.mutedForeground }]}>Fim dos lançamentos deste filtro.</Text> : null)}
-    {!bento && <OverviewSections sections={layout.after} {...blocks} />}
   </View>;
   return <View style={{ flex: 1, backgroundColor: colors.background }}>
     <FlatList data={layout.transactions ? visibleTransactions : EMPTY_TRANSACTIONS} keyExtractor={tx => tx.id} renderItem={renderItem} ListHeaderComponent={header} ListFooterComponent={footer} initialNumToRender={8} maxToRenderPerBatch={8} windowSize={5} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, bento && { paddingHorizontal: 32, paddingTop: 28, paddingBottom: 36 }]} contentOffset={{ x: 0, y: initial.current?.scrollOffset || 0 }} scrollEventThrottle={200} onScroll={event => { scrollOffset.current = event.nativeEvent.contentOffset.y; if (viewStateRef?.current) viewStateRef.current.scrollOffset = scrollOffset.current; }} ListEmptyComponent={layout.transactions ? <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>

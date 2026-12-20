@@ -20,7 +20,7 @@ beforeEach(() => {
   mockStore = { accounts: [{ id: 'bank', name: 'Inter', type: 'corrente' }, { id: 'card', name: 'Cartão', type: 'cartao_credito' }], tags: [{ id: '7', label: 'Outros' }], today: '2026-12-10', addTransaction: jest.fn().mockResolvedValue({ id: 'tx1' }) };
 });
 
-it('mostra totais, resumo por pessoa e esconde cobranças quitadas até pedir', async () => {
+it('mostra totais, resumo por pessoa e esconde quitadas na aba Pendentes', async () => {
   seed();
   const screen = render(<ReceberScreen />);
   await waitFor(() => expect(screen.getByLabelText('Pendente: R$ 118,00')).toBeTruthy());
@@ -28,7 +28,7 @@ it('mostra totais, resumo por pessoa e esconde cobranças quitadas até pedir', 
   expect(screen.getByLabelText('Recebido: R$ 40,00')).toBeTruthy();
   expect(screen.getByLabelText('Willian: 1 item, pendente R$ 0,00')).toBeTruthy();
   expect(screen.queryByText(/Willian · Festa/)).toBeNull();
-  fireEvent.press(screen.getByLabelText('Mostrar quitadas'));
+  fireEvent.press(screen.getByLabelText('Ver Todos'));
   expect(screen.getByText(/Willian · Festa/)).toBeTruthy();
 });
 
@@ -97,7 +97,7 @@ it('remove cobrança sem recebimentos e protege a que já recebeu', async () => 
   seed();
   const screen = render(<ReceberScreen />);
   await waitFor(() => expect(screen.getByLabelText('Remover cobrança Festa de Guilherme')).toBeTruthy());
-  fireEvent.press(screen.getByLabelText('Mostrar quitadas'));
+  fireEvent.press(screen.getByLabelText('Ver Todos'));
   await act(async () => { fireEvent.press(screen.getByLabelText('Remover cobrança Festa de Willian')); });
   expect(screen.getByText(/já tem recebimentos/)).toBeTruthy();
   expect(saved()).toHaveLength(2);
