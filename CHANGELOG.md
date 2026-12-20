@@ -5,6 +5,12 @@ Regra: toda atualização entregue aumenta a versão em `package.json` (e `app.j
 - **Novidade** (tela, recurso, mudança visível): 1.0.0 → 1.1.0
 - **Mudança grande/incompatível**: 1.x → 2.0.0
 
+## 1.3.1 — 20/12/2026
+- PC: janela de Novo lançamento agora cabe na tela (rodapé sempre visível), cresce em telas grandes, e as listas (contas, metas, projetos, parcelas) e o calendário voltaram a aceitar cliques.
+- PC: ao usar um lançamento anterior do histórico, a descrição e os demais campos (valor, conta, categoria, projeto e metas) são preenchidos.
+- PC: em Saldos, metas e projetos ficam numa linha própria, separados das contas.
+- PC: em Totais, clicar numa barra do gráfico "Evolução" mostra os lançamentos do período.
+
 ## 1.3.0 — 20/12/2026
 - Celular: o mesmo visual "Bento escuro" do PC agora também no app do celular (Saldos, Contas, Cartões, Totais, Horizonte, A receber, Projetos, Metas, Menu e Novo lançamento), com os blocos reorganizados em uma coluna e a barra de baixo escura. A fonte Plus Jakarta Sans e o tema claro ainda não foram levados ao celular.
 - PC: novo visual "Bento escuro" — menu lateral em ícones, fonte Plus Jakarta Sans e telas em cards de vários tamanhos (anéis, gráficos e barras). Redesenhadas: Saldos, Cartões, Totais, Horizonte, Contas, A receber, Projetos, Metas e Menu, além da janela de Novo lançamento (calendário e lista de parcelas). O layout do celular não mudou.

@@ -88,12 +88,12 @@ function periodBuckets(transactions: Transaction[], period: TotalsPeriod, refDat
   const labels = period === 'ano' ? ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
     : period === 'semana' ? ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
     : Array.from({ length: new Date(refDate.getFullYear(), refDate.getMonth() + 1, 0).getDate() > 28 ? 5 : 4 }, (_, i) => `S${i + 1}`);
-  const buckets = labels.map(label => ({ label, income: 0, expense: 0 }));
+  const buckets = labels.map(label => ({ label, income: 0, expense: 0, txs: [] as Transaction[] }));
   transactions.forEach(tx => {
     const date = financialDate(tx.date);
     const index = period === 'ano' ? date.getMonth() : period === 'semana' ? date.getDay() : Math.min(buckets.length - 1, Math.floor((date.getDate() - 1) / 7));
-    if (tx.type === 'receita') buckets[index].income += tx.amount;
-    else if (tx.type === 'despesa') buckets[index].expense += tx.amount;
+    if (tx.type === 'receita') { buckets[index].income += tx.amount; buckets[index].txs.push(tx); }
+    else if (tx.type === 'despesa') { buckets[index].expense += tx.amount; buckets[index].txs.push(tx); }
   });
   return buckets;
 }
@@ -212,6 +212,19 @@ function WidePeriod({ transactions, period, refDate }: { transactions: Transacti
         </TouchableOpacity>)}
       </View>
       <Text style={[styles.statStatus, { color: colors.mutedForeground, textAlign: 'center' }]}>{sel ? `${sel.label}: receitas ${money(sel.income)} · despesas ${money(sel.expense)}` : `Maior barra: R$ ${compactMoney(max)}. Clique numa barra para ver os valores`}</Text>
+      {sel && <View testID="period-transactions" style={{ marginTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: 8 }}>
+        <Text style={{ color: colors.mutedForeground, fontSize: 12, fontWeight: '700', marginBottom: 4 }}>Lançamentos de {sel.label} ({sel.txs.length})</Text>
+        {sel.txs.length === 0 ? <Text style={{ color: colors.mutedForeground, fontSize: 13, paddingVertical: 8 }}>Nenhum lançamento neste período</Text> : <ScrollView style={{ maxHeight: 240 }} nestedScrollEnabled>
+          {[...sel.txs].sort((a, b) => financialDate(b.date).getTime() - financialDate(a.date).getTime()).map(tx => {
+            const d = financialDate(tx.date);
+            return <View key={tx.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7 }}>
+              <Text style={{ color: colors.mutedForeground, fontSize: 12, width: 42 }}>{String(d.getDate()).padStart(2, '0')}/{String(d.getMonth() + 1).padStart(2, '0')}</Text>
+              <Text numberOfLines={1} style={{ flex: 1, color: colors.foreground, fontSize: 13, fontWeight: '600' }}>{tx.description}</Text>
+              <Text style={{ color: tx.type === 'receita' ? tone.income : tone.expense, fontSize: 13, fontWeight: '700' }}>{tx.type === 'receita' ? '+' : '–'} {money(tx.amount)}</Text>
+            </View>;
+          })}
+        </ScrollView>}
+      </View>}
     </>}
   </Tile>;
 }

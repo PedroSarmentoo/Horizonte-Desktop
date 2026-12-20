@@ -106,6 +106,7 @@ export default function AddTransactionScreen() {
     }
     if (source.tag && tags.some((t) => t.label === source.tag)) setTag(source.tag);
     setProjectId(source.projectId && projects.some((p) => p.id === source.projectId) ? source.projectId : undefined);
+    setGoalIds((source.goalIds || []).filter((id) => goals.some((g) => g.id === id)));
     // O valor só é repetido para compras à vista e se o campo ainda estiver vazio
     if (!amount && !(source.totalInstallments && source.totalInstallments > 1)) {
       setAmount(formatCurrencyMask(String(Math.round(source.amount * 100))));

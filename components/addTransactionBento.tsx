@@ -80,7 +80,9 @@ type Pop = null | 'from' | 'to' | 'card' | 'inst' | 'goal' | 'proj' | 'cal'
 
 export function AddTransactionBento(p: AddTransactionBentoProps) {
   const t = THEME[p.type]
-  const { height: winH } = useWindowDimensions()
+  const { height: winH, width: winW } = useWindowDimensions()
+  const modalMaxW = Math.min(1360, Math.max(880, winW - 160))
+  const big = winW >= 1500 && winH >= 900
   const wide = useBentoWide() // false no celular: formulário em uma coluna, tela cheia
   const insets = useSafeAreaInsets()
   const padX = wide ? 28 : 16
@@ -173,7 +175,7 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
   return (
     <View style={s.root} testID="add-transaction-bento">
       <View style={[s.scroll, wide ? { height: winH } : { padding: 0, alignItems: 'stretch', justifyContent: 'flex-start' }]} pointerEvents={p.saving ? 'none' : 'auto'}>
-        <View style={[s.modal, wide ? { maxHeight: winH - 48 } : { maxWidth: undefined, maxHeight: undefined, flex: 1, borderRadius: 0, borderWidth: 0 }]}>
+        <View style={[s.modal, wide ? { maxHeight: winH - 48, maxWidth: modalMaxW } : { maxWidth: undefined, maxHeight: undefined, flex: 1, borderRadius: 0, borderWidth: 0 }]}>
           <View style={[s.head, { paddingHorizontal: padX }, !wide && { paddingTop: insets.top + 12 }]}>
             <Text style={s.title}>{p.isEditing ? 'Editar lançamento' : 'Novo lançamento'}</Text>
             {wide && <View style={s.kbd}><Text style={s.kbdText}>N</Text></View>}
@@ -203,9 +205,9 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
               <GradientBg from={t.hg} to={P.card} stop={0.7} radius={26} />
               <Text style={s.lbl}>{t.label}</Text>
               <View style={s.amtRow}>
-                <Text style={s.amtPrefix}>R$</Text>
+                <Text style={[s.amtPrefix, big && { fontSize: 28 }]}>R$</Text>
                 <TextInput
-                  style={[s.amtInput, !wide && { fontSize: 44 }, { color: t.fg }, { outlineStyle: 'none' } as any]}
+                  style={[s.amtInput, !wide && { fontSize: 44 }, big && { fontSize: 72 }, { color: t.fg }, { outlineStyle: 'none' } as any]}
                   accessibilityLabel="Valor do lançamento"
                   value={p.amount}
                   onChangeText={p.onAmountChange}
@@ -233,7 +235,7 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
                     {p.suggestions.map(sg => {
                       const acc = p.accounts.find(a => a.id === sg.accountId)
                       return (
-                        <TouchableOpacity key={sg.id} accessibilityRole="button" accessibilityLabel={`Usar lançamento anterior: ${baseDescription(sg.description)}`} style={s.sugRow} onPress={() => p.applySuggestion(sg)}>
+                        <TouchableOpacity key={sg.id} accessibilityRole="button" accessibilityLabel={`Usar lançamento anterior: ${baseDescription(sg.description)}`} style={s.sugRow} onPressIn={() => p.applySuggestion(sg)}>
                           <Ionicons name="time-outline" size={16} color={P.muted} />
                           <View style={{ flex: 1 }}>
                             <Text style={s.sugTitle} numberOfLines={1}>{baseDescription(sg.description)}</Text>

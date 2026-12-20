@@ -299,6 +299,9 @@ function Extras({ goals, projects, index, onNavigate, onProject, showTx }: { goa
   }, [index])
   const dateText = (key: string) => key === addDays(index.todayKey, -1) ? 'ontem' : key === index.todayKey ? 'hoje' : `${key.slice(8, 10)} ${MONTHS[Number(key.slice(5, 7)) - 1]}`
   return <>
+    {(goals.length > 0 || projects.length > 0) && <View style={[span(12), { marginTop: 6 }]}>
+      <Text accessibilityRole="header" style={{ fontSize: 16, fontWeight: '700', color: P.text }}>Metas e projetos</Text>
+    </View>}
     {goals.map(goal => {
       const saved = index.goalAmounts.get(goal.id) || 0
       const progress = goal.targetAmount > 0 ? Math.min(saved / goal.targetAmount, 1) : 0
