@@ -440,7 +440,7 @@ export default function AddTransactionScreen() {
   if (bento && hasAccounts) {
     const recurringStart = !isEditing && recurrence !== 'unica';
     return (
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#08080A' }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <AddTransactionBento
           isEditing={isEditing}
           saving={saving}

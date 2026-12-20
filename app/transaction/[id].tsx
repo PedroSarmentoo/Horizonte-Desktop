@@ -134,11 +134,11 @@ export default function TransactionDetailScreen() {
     <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top + 16 }]}>
       {/* Header */}
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <TouchableOpacity accessibilityLabel="Voltar" disabled={deleting} onPress={leaveScreen}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Voltar" disabled={deleting} onPress={leaveScreen} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={colors.foreground} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.foreground }]}>Detalhes do Lançamento</Text>
-        <View style={{ width: 24 }} />
+        <Text style={[styles.headerTitle, { color: colors.foreground }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>Detalhes do Lançamento</Text>
+        <View style={{ width: 44 }} />
       </View>
 
       <ScrollView contentContainerStyle={[styles.content, wide && styles.contentWide, { paddingBottom: insets.bottom + 24 }]}>
@@ -161,10 +161,10 @@ export default function TransactionDetailScreen() {
               color="#FFF"
             />
           </View>
-          <Text style={[styles.amountValue, { color: amountColor }]}>
+          <Text style={[styles.amountValue, { color: amountColor }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={1.2}>
             {isReceita ? '+' : isTransf ? '' : '-'}{formatCurrency(transaction.amount || 0)}
           </Text>
-          <Text style={[styles.amountDesc, { color: colors.foreground }]}>
+          <Text style={[styles.amountDesc, { color: colors.foreground }]} numberOfLines={4} maxFontSizeMultiplier={1.5}>
             {transaction.description || 'Sem descrição'}
           </Text>
           <View style={[styles.statusBadge, {
@@ -209,25 +209,25 @@ export default function TransactionDetailScreen() {
 
         {/* Action Buttons */}
         {paymentLinked && <Text style={{ color: colors.mutedForeground }}>Este lançamento está vinculado a um pagamento de cartão. Para editar ou excluir, estorne o pagamento na tela Cartões.</Text>}
-        <View style={styles.actionButtonsContainer}>
+        <View style={[styles.actionButtonsContainer, !wide && fontScale > 1.3 && { flexDirection: 'column' }]}>
           <TouchableOpacity 
-            style={[styles.actionButton, styles.editButton, { borderColor: colors.border, backgroundColor: colors.card }]} 
+            style={[styles.actionButton, styles.editButton, { minHeight: 52 }, { borderColor: colors.border, backgroundColor: colors.card }]} 
             onPress={handleEdit}
             disabled={deleting}
             activeOpacity={0.7}
           >
             <Ionicons name="pencil-outline" size={20} color={colors.foreground} />
-            <Text style={[styles.actionButtonText, { color: colors.foreground }]}>Editar</Text>
+            <Text style={[styles.actionButtonText, { color: colors.foreground }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>Editar</Text>
           </TouchableOpacity>
           
           <TouchableOpacity 
-            style={[styles.actionButton, styles.deleteButton, { backgroundColor: colors.destructive }]} 
+            style={[styles.actionButton, styles.deleteButton, { minHeight: 52 }, { backgroundColor: colors.destructive }]} 
             onPress={handleDelete}
             disabled={deleting}
             activeOpacity={0.7}
           >
             <Ionicons name="trash-outline" size={20} color="#FFF" />
-            <Text style={[styles.actionButtonText, { color: '#FFF' }]}>{deleting ? 'Excluindo...' : 'Excluir'}</Text>
+            <Text style={[styles.actionButtonText, { color: '#FFF' }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{deleting ? 'Excluindo...' : 'Excluir'}</Text>
           </TouchableOpacity>
         </View>
         </View>
@@ -245,10 +245,13 @@ export default function TransactionDetailScreen() {
 }
 
 function DetailRow({ label, value, colors }: { label: string; value: string; colors: any }) {
+  const { width, fontScale } = useWindowDimensions();
+  // Fonte grande/tela estreita: rótulo em cima, valor embaixo (lado a lado cada metade ficava com ~120dp).
+  const stack = width / fontScale < 330 || fontScale > 1.3;
   return (
-    <View style={[styles.detailRow, { borderTopColor: colors.border }]}>
-      <Text style={[styles.detailLabel, { color: colors.mutedForeground }]}>{label}</Text>
-      <Text style={[styles.detailValue, { color: colors.foreground }]}>{value}</Text>
+    <View style={[styles.detailRow, { borderTopColor: colors.border }, stack && styles.detailRowStack]}>
+      <Text style={[styles.detailLabel, { color: colors.mutedForeground }, stack && { marginRight: 0 }]} maxFontSizeMultiplier={1.6}>{label}</Text>
+      <Text style={[styles.detailValue, { color: colors.foreground }, stack && { textAlign: 'left', alignSelf: 'stretch' }]} maxFontSizeMultiplier={1.6}>{value}</Text>
     </View>
   );
 }
@@ -263,6 +266,7 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  backBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -10 },
   headerTitle: { fontSize: 17, fontWeight: '600', flex: 1, textAlign: 'center', marginHorizontal: 8 },
   headerActions: {
     flexDirection: 'row',
@@ -288,6 +292,8 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   amountValue: {
+    alignSelf: 'stretch',
+    textAlign: 'center',
     fontSize: 36,
     fontWeight: '700',
     letterSpacing: -1,
@@ -320,6 +326,7 @@ const styles = StyleSheet.create({
     padding: 14,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
+  detailRowStack: { flexDirection: 'column', alignItems: 'flex-start', gap: 4 },
   detailLabel: { fontSize: 13, flex: 1, marginRight: 12 },
   detailValue: { fontSize: 14, fontWeight: '500', flex: 1, textAlign: 'right' },
   actionButtonsContainer: {

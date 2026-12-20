@@ -9,17 +9,23 @@ import { GradientBg, P, Tile, grid, span, useBentoWide } from '../bento'
 function Card({ title, sub, cols, children, danger }: { title: string; sub?: string; cols: number; children: React.ReactNode; danger?: boolean }) {
   const { colors } = useTheme()
   return <Tile style={span(cols)}>
-    <Text style={{ color: danger ? colors.destructive : colors.foreground, fontSize: 15, fontWeight: '700' }}>{title}</Text>
-    {sub ? <Text style={{ color: colors.mutedForeground, fontSize: 12.5, marginBottom: 6 }}>{sub}</Text> : null}
+    {/* Original: <Text style={{ color: danger ? colors.destructive : colors.foreground, fontSize: 15, fontWeight: '700' }}>{title}</Text> */}
+    <Text style={{ color: danger ? colors.destructive : colors.foreground, fontSize: 15, fontWeight: '700', flexShrink: 1 }}>{title}</Text>
+    {/* Original: {sub ? <Text style={{ color: colors.mutedForeground, fontSize: 12.5, marginBottom: 6 }}>{sub}</Text> : null} */}
+    {sub ? <Text style={{ color: colors.mutedForeground, fontSize: 12.5, marginBottom: 6, flexShrink: 1 }}>{sub}</Text> : null}
     {children}
   </Tile>
 }
 
 function Mini({ value, label }: { value: number; label: string }) {
   const { colors } = useTheme()
-  return <View style={{ flex: 1, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 16 }}>
-    <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>{label}</Text>
-    <Text style={{ color: colors.foreground, fontSize: 24, fontWeight: '800' }}>{value}</Text>
+  const wide = useBentoWide()
+  // Original: return <View style={{ flex: 1, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 16 }}>
+  return <View style={{ flex: 1, flexShrink: 1, minWidth: wide ? 0 : 120, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, borderRadius: 18, paddingVertical: 14, paddingHorizontal: wide ? 16 : 12 }}>
+    {/* Original: <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>{label}</Text> */}
+    <Text numberOfLines={1} ellipsizeMode="tail" style={{ color: colors.mutedForeground, fontSize: 12 }}>{label}</Text>
+    {/* Original: <Text style={{ color: colors.foreground, fontSize: 24, fontWeight: '800' }}>{value}</Text> */}
+    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: colors.foreground, fontSize: 24, fontWeight: '800' }}>{value}</Text>
   </View>
 }
 
@@ -38,7 +44,8 @@ export interface MenuBentoProps {
 export function MenuBento({ accounts, transactions, cloud, management, home, backup, appearance, danger, version }: MenuBentoProps) {
   const { colors } = useTheme()
   const wide = useBentoWide()
-  return <View style={{ padding: wide ? 24 : 16, gap: 16 }}>
+  // Original: return <View style={{ padding: wide ? 24 : 16, gap: 16 }}>
+  return <View style={{ padding: wide ? 24 : 16, paddingBottom: wide ? 24 : 96, gap: 16 }}>
     <View>
       <Text accessibilityRole="header" style={{ color: colors.foreground, fontSize: wide ? 26 : 24, fontWeight: '800' }}>Menu</Text>
       <Text style={{ color: colors.mutedForeground, fontSize: 13.5 }}>Nuvem, aparência e organização da tela inicial</Text>
@@ -47,16 +54,19 @@ export function MenuBento({ accounts, transactions, cloud, management, home, bac
       <Tile tint={P.accent} style={span(5)}>
         <GradientBg from={P.heroA} to={P.card} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 6 }}>
-          <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: P.line, alignItems: 'center', justifyContent: 'center' }}>
+          {/* Original: <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: P.line, alignItems: 'center', justifyContent: 'center' }}> */}
+          <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: P.line, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
             <Ionicons name="cloud-outline" size={24} color={P.accent} />
           </View>
-          <View style={{ flex: 1 }}>
+          {/* Original: <View style={{ flex: 1 }}> */}
+          <View style={{ flex: 1, flexShrink: 1, minWidth: 0 }}>
             <Text style={{ color: colors.foreground, fontSize: 18, fontWeight: '800' }}>Conta na nuvem</Text>
             <Text style={{ color: colors.mutedForeground, fontSize: 12.5 }}>Sincronização entre seus aparelhos</Text>
           </View>
         </View>
         {cloud}
-        <View style={{ flexDirection: 'row', gap: 12 }}>
+        {/* Original: <View style={{ flexDirection: 'row', gap: 12 }}> */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
           <Mini label="Contas" value={accounts} />
           <Mini label="Lançamentos" value={transactions} />
         </View>

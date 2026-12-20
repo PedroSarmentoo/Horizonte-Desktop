@@ -76,7 +76,7 @@ it('posiciona hoje na grade salva', async () => {
   const gridScroll = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
   const ui = await screen();
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 120)); });
-  expect(gridScroll).toHaveBeenCalledWith({ y: 26 * 44, animated: false });
+  expect(gridScroll).toHaveBeenCalledWith({ y: 42 + 26 * 44, animated: false });
   ui.unmount();
   gridScroll.mockRestore();
 });

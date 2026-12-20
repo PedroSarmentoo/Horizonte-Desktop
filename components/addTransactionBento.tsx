@@ -1,7 +1,7 @@
 // components/addTransactionBento.tsx — layout PC (largo) do "Novo lançamento", igual ao protótipo Bento aprovado.
 // Toda a lógica (estado, validação, salvar) continua em app/add-transaction.tsx; aqui só há apresentação.
 import React, { useEffect, useMemo, useState } from 'react'
-import { View, Text, TouchableOpacity, TextInput, ScrollView, StyleSheet, ViewStyle, Platform, Pressable, useWindowDimensions } from 'react-native'
+import { View, Text, TouchableOpacity, TextInput, ScrollView, StyleSheet, ViewStyle, Platform, Pressable, Modal, Keyboard, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { Account, Goal, Project, RecurrenceType, Tag, Transaction, TransactionType } from '@/constants/types'
@@ -80,12 +80,21 @@ type Pop = null | 'from' | 'to' | 'card' | 'inst' | 'goal' | 'proj' | 'cal'
 
 export function AddTransactionBento(p: AddTransactionBentoProps) {
   const t = THEME[p.type]
-  const { height: winH, width: winW } = useWindowDimensions()
+  const { height: winH, width: winW, fontScale } = useWindowDimensions()
   const modalMaxW = Math.min(1360, Math.max(880, winW - 160))
   const big = winW >= 1500 && winH >= 900
   const wide = useBentoWide() // false no celular: formulário em uma coluna, tela cheia
   const insets = useSafeAreaInsets()
   const padX = wide ? 28 : 16
+  const large = fontScale > 1.3 // fonte do sistema grande: compacta segmento e rótulos
+  // Teclado aberto: a barra de ações já fica colada nele, então não soma a área segura de baixo.
+  const [kbOpen, setKbOpen] = useState(false)
+  useEffect(() => {
+    if (wide || Platform.OS === 'web') return
+    const a = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKbOpen(true))
+    const b = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKbOpen(false))
+    return () => { a.remove(); b.remove() }
+  }, [wide])
   const [pop, setPop] = useState<Pop>(null)
   const closePop = () => setPop(null)
   const togglePop = (k: Exclude<Pop, null>) => setPop(cur => (cur === k ? null : k))
@@ -177,9 +186,9 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
       <View style={[s.scroll, wide ? { height: winH } : { padding: 0, alignItems: 'stretch', justifyContent: 'flex-start' }]} pointerEvents={p.saving ? 'none' : 'auto'}>
         <View style={[s.modal, wide ? { maxHeight: winH - 48, maxWidth: modalMaxW } : { maxWidth: undefined, maxHeight: undefined, flex: 1, borderRadius: 0, borderWidth: 0 }]}>
           <View style={[s.head, { paddingHorizontal: padX }, !wide && { paddingTop: insets.top + 12 }]}>
-            <Text style={s.title}>{p.isEditing ? 'Editar lançamento' : 'Novo lançamento'}</Text>
+            <Text style={[s.title, { flexShrink: 1 }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{p.isEditing ? 'Editar lançamento' : 'Novo lançamento'}</Text>
             {wide && <View style={s.kbd}><Text style={s.kbdText}>N</Text></View>}
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Fechar lançamento" disabled={p.saving} accessibilityState={{ disabled: p.saving }} onPress={p.onClose} style={s.x}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Fechar lançamento" disabled={p.saving} accessibilityState={{ disabled: p.saving }} onPress={p.onClose} style={[s.x, !wide && { width: 44, height: 44, borderRadius: 22 }]}>
               <Ionicons name="close" size={18} color={P.muted} />
             </TouchableOpacity>
           </View>
@@ -189,38 +198,40 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
               const on = p.type === k
               return (
                 <TouchableOpacity key={k} accessibilityRole="button" accessibilityLabel={`Tipo: ${k}`} accessibilityState={{ selected: on, disabled: credit }} disabled={credit}
-                  style={[s.segBtn, on && { backgroundColor: THEME[k].bg, borderColor: THEME[k].ln }]} onPress={() => { p.setType(k); closePop() }}>
-                  <Ionicons name={TYPE_ICON[k] as any} size={14} color={on ? THEME[k].fg : P.muted} />
-                  <Text style={[s.segText, { color: on ? THEME[k].fg : P.muted }]}>{TYPE_LABEL[k]}</Text>
+                  style={[s.segBtn, !wide && { paddingHorizontal: 4, minHeight: 44 }, on && { backgroundColor: THEME[k].bg, borderColor: THEME[k].ln }]} onPress={() => { p.setType(k); closePop() }}>
+                  {!(large && !wide) && <Ionicons name={TYPE_ICON[k] as any} size={14} color={on ? THEME[k].fg : P.muted} />}
+                  <Text style={[s.segText, !wide && { fontSize: 13 }, { color: on ? THEME[k].fg : P.muted }]} numberOfLines={1} maxFontSizeMultiplier={1.25}>{TYPE_LABEL[k]}</Text>
                 </TouchableOpacity>
               )
             })}
           </View>
           {credit && <Text style={s.hint}>* Cartões aceitam apenas despesas</Text>}
 
-          <ScrollView keyboardShouldPersistTaps="handled" style={s.bodyScroll} showsVerticalScrollIndicator>
+          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode={wide ? 'none' : 'on-drag'} automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} style={s.bodyScroll} showsVerticalScrollIndicator>
           <View style={[s.body, !wide && { flexDirection: 'column', paddingHorizontal: padX, gap: 16 }]}>
             {/* ---------- ESQUERDA: hero ---------- */}
             <View style={[s.hero, !wide && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' }, { borderColor: t.ln }, pop === 'cal' && { zIndex: 70 }]}>
               <GradientBg from={t.hg} to={P.card} stop={0.7} radius={26} />
               <Text style={s.lbl}>{t.label}</Text>
               <View style={s.amtRow}>
-                <Text style={[s.amtPrefix, big && { fontSize: 28 }]}>R$</Text>
+                <Text style={[s.amtPrefix, big && { fontSize: 28 }]} maxFontSizeMultiplier={1.2}>R$</Text>
                 <TextInput
-                  style={[s.amtInput, !wide && { fontSize: 44 }, big && { fontSize: 72 }, { color: t.fg }, { outlineStyle: 'none' } as any]}
+                  style={[s.amtInput, !wide && { fontSize: 40, letterSpacing: -1 }, big && { fontSize: 72 }, { color: t.fg }, { outlineStyle: 'none' } as any]}
                   accessibilityLabel="Valor do lançamento"
                   value={p.amount}
                   onChangeText={p.onAmountChange}
                   placeholder="0,00"
                   keyboardType="numeric"
                   placeholderTextColor="#52525B"
-                  autoFocus
+                  autoFocus={wide}
+                  maxFontSizeMultiplier={1.2}
                 />
               </View>
 
               <View>
                 <TextInput
                   style={[s.desc, { outlineStyle: 'none' } as any]}
+                  maxFontSizeMultiplier={1.4}
                   accessibilityLabel="Descrição do lançamento"
                   value={p.description}
                   onChangeText={p.onDescriptionChange}
@@ -257,6 +268,8 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
                 </View>
                 {pop === 'cal' && (
                   <CalendarPop
+                    wide={wide}
+                    onClose={closePop}
                     value={p.dateValue}
                     today={today}
                     color={t.fg}
@@ -280,13 +293,13 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
                     ))}
                   </View>
                   <View style={[s.chips, { alignItems: 'center' }]}>
-                    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Fim da repetição" style={[s.chip, chipStyle(!!p.recurrenceEnd)]} onPress={p.openEndCalendar}>
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Fim da repetição" style={[s.chip, { maxWidth: '100%' }, chipStyle(!!p.recurrenceEnd)]} onPress={p.openEndCalendar}>
                       <Ionicons name="calendar-outline" size={13} color={p.recurrenceEnd ? t.fg : P.muted} />
-                      <Text style={[s.chipText, chipText(!!p.recurrenceEnd)]}>{p.recurrenceEnd ? `Termina em ${p.recurrenceEnd}` : 'Termina em (opcional)'}</Text>
+                      <Text style={[s.chipText, chipText(!!p.recurrenceEnd), { flexShrink: 1 }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{p.recurrenceEnd ? `Termina em ${p.recurrenceEnd}` : 'Termina em (opcional)'}</Text>
                     </TouchableOpacity>
                     {!!p.recurrenceEnd && (
                       <TouchableOpacity accessibilityRole="button" accessibilityLabel="Remover data final" onPress={() => p.setRecurrenceEnd('')}>
-                        <Text style={{ color: t.fg, fontSize: 12, fontWeight: '700' }}>Remover data final</Text>
+                        <Text style={{ color: t.fg, fontSize: 12, fontWeight: '700', paddingVertical: 8 }}>Remover data final</Text>
                       </TouchableOpacity>
                     )}
                   </View>
@@ -342,7 +355,7 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
                         <TouchableOpacity key={tg.id} accessibilityRole="button" accessibilityLabel={`Categoria: ${tg.label}`} accessibilityState={{ selected: on }}
                           style={[s.cat, on && { backgroundColor: t.bg, borderColor: t.ln }]} onPress={() => p.setTag(tg.label)}>
                           <Ionicons name={(tg.icon || 'pricetag-outline') as any} size={19} color={on ? t.fg : tg.color} />
-                          <Text style={[s.catText, { color: on ? t.fg : P.text2 }]} numberOfLines={1}>{tg.label}</Text>
+                          <Text style={[s.catText, { color: on ? t.fg : P.text2 }]} numberOfLines={1} maxFontSizeMultiplier={1.25}>{tg.label}</Text>
                         </TouchableOpacity>
                       )
                     })}
@@ -361,7 +374,7 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
                           style={[s.cat, { flex: 1 }, on && { backgroundColor: t.bg, borderColor: t.ln }]}
                           onPress={() => { if (on) return; closePop(); p.setAccountId(k === 'credito' ? cardAccounts[0].id : cashAccounts[0]?.id ?? p.accountId) }}>
                           <Ionicons name={icon as any} size={19} color={on ? t.fg : P.muted} />
-                          <Text style={[s.catText, { color: on ? t.fg : P.text2 }]}>{label}</Text>
+                          <Text style={[s.catText, { color: on ? t.fg : P.text2 }]} numberOfLines={2} maxFontSizeMultiplier={1.3}>{label}</Text>
                         </TouchableOpacity>
                       )
                     })}
@@ -370,10 +383,10 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
               )}
 
               {credit && (
-                <View style={s.two}>
-                  <View style={{ flex: 1 }}><AccountField k="card" caption="CARTÃO" acc={account} list={cardAccounts} onPick={p.setAccountId} label="Conta de origem" /></View>
+                <View style={[s.two, !wide && { flexDirection: 'column' }]}>
+                  <View style={wide ? { flex: 1 } : undefined}><AccountField k="card" caption="CARTÃO" acc={account} list={cardAccounts} onPick={p.setAccountId} label="Conta de origem" /></View>
                   {canInstall && (
-                    <View {...BP} style={[s.anchor, { flex: 1 }, pop === 'inst' && s.anchorOpen]}>
+                    <View {...BP} style={[s.anchor, wide && { flex: 1 }, pop === 'inst' && s.anchorOpen]}>
                       <Field accessibilityLabel={`Parcelamento: ${p.installments === 1 ? 'à vista' : p.installments + ' parcelas'}`} caption="PARCELAS" value={p.installments === 1 ? `1x de ${formatCurrency(numeric)}` : `${p.installments}x de ${formatCurrency(numeric / p.installments)}`} onPress={() => togglePop('inst')}
                         icon={<View style={[s.ic, { backgroundColor: t.bg }]}><Ionicons name="close" size={15} color={t.fg} /></View>} />
                       {pop === 'inst' && (
@@ -395,9 +408,9 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
               )}
 
               {(p.goals.length > 0 || p.projects.length > 0) && (
-                <View style={s.two}>
+                <View style={[s.two, !wide && { flexDirection: 'column' }]}>
                   {p.goals.length > 0 && (
-                    <View {...BP} style={[s.anchor, { flex: 1 }, pop === 'goal' && s.anchorOpen]}>
+                    <View {...BP} style={[s.anchor, wide && { flex: 1 }, pop === 'goal' && s.anchorOpen]}>
                       <Field accessibilityLabel="Metas relacionadas" caption="META" muted={p.goalIds.length === 0}
                         value={p.goalIds.length === 0 ? 'Nenhuma' : p.goalIds.length === 1 ? (p.goals.find(g => g.id === p.goalIds[0])?.name || '1 meta') : `${p.goalIds.length} metas`}
                         onPress={() => togglePop('goal')}
@@ -419,7 +432,7 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
                     </View>
                   )}
                   {p.projects.length > 0 && (
-                    <View {...BP} style={[s.anchor, { flex: 1 }, pop === 'proj' && s.anchorOpen]}>
+                    <View {...BP} style={[s.anchor, wide && { flex: 1 }, pop === 'proj' && s.anchorOpen]}>
                       <Field accessibilityLabel="Projeto (centro de custo)" caption="PROJETO" muted={!p.projectId}
                         value={p.projects.find(x => x.id === p.projectId)?.name || 'Nenhum'}
                         onPress={() => togglePop('proj')}
@@ -442,14 +455,14 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
           </View>
 
           </ScrollView>
-          <View style={[s.foot, { paddingHorizontal: padX }, !wide && { paddingBottom: insets.bottom + 12 }]}>
+          <View style={[s.foot, { paddingHorizontal: padX }, !wide && { paddingBottom: (kbOpen ? 0 : insets.bottom) + 12, paddingTop: 12 }]}>
             {wide ? <Text style={s.footHint}>Enter salva · Esc fecha</Text> : <View style={{ flex: 0 }} />}
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cancelar" disabled={p.saving} onPress={p.onClose} style={[s.btnGhost, !wide && { paddingHorizontal: 18, minHeight: 48, justifyContent: 'center' }]}>
-              <Text style={s.btnGhostText}>Cancelar</Text>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cancelar" disabled={p.saving} onPress={p.onClose} style={[s.btnGhost, !wide && { paddingHorizontal: 16, minHeight: 48, justifyContent: 'center' }]}>
+              <Text style={s.btnGhostText} numberOfLines={1} maxFontSizeMultiplier={1.25}>Cancelar</Text>
             </TouchableOpacity>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Salvar lançamento" accessibilityState={{ disabled: p.saving || p.loading, busy: p.saving }} disabled={p.saving || p.loading} onPress={p.onSubmit}
               style={[s.btnPrimary, !wide && { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 48 }, { backgroundColor: t.fg, opacity: p.saving ? 0.5 : 1 }]}>
-              <Text style={s.btnPrimaryText}>{p.saving ? 'Salvando...' : p.isEditing ? 'Salvar alterações' : t.btn}</Text>
+              <Text style={[s.btnPrimaryText, { textAlign: 'center' }]} numberOfLines={2} maxFontSizeMultiplier={1.25}>{p.saving ? 'Salvando...' : p.isEditing ? 'Salvar alterações' : t.btn}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -463,9 +476,9 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
 function Chip({ label, a11y, on, t, onPress, icon }: { label: string; a11y: string; on: boolean; t: TypeTheme; onPress: () => void; icon?: string }) {
   return (
     <TouchableOpacity accessibilityRole="button" accessibilityLabel={a11y} accessibilityState={{ selected: on }} onPress={onPress}
-      style={[s.chip, { borderColor: on ? t.ln : P.line, backgroundColor: on ? t.bg : P.bg }]}>
+      style={[s.chip, { maxWidth: '100%', minHeight: 40, borderColor: on ? t.ln : P.line, backgroundColor: on ? t.bg : P.bg }]}>
       {icon ? <Ionicons name={icon as any} size={13} color={on ? t.fg : P.muted} /> : null}
-      <Text style={[s.chipText, { color: on ? t.fg : P.text2 }]}>{label}</Text>
+      <Text style={[s.chipText, { color: on ? t.fg : P.text2, flexShrink: 1 }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{label}</Text>
     </TouchableOpacity>
   )
 }
@@ -475,8 +488,8 @@ function Field({ icon, caption, value, onPress, muted, accessibilityLabel }: { i
     <TouchableOpacity accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} style={s.fld} activeOpacity={0.8}>
       {icon}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={s.fldCap}>{caption}</Text>
-        <Text style={[s.fldVal, muted && { color: P.muted }]} numberOfLines={1}>{value}</Text>
+        <Text style={s.fldCap} numberOfLines={1} maxFontSizeMultiplier={1.3}>{caption}</Text>
+        <Text style={[s.fldVal, muted && { color: P.muted }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{value}</Text>
       </View>
       <Ionicons name="chevron-down" size={16} color={P.muted} />
     </TouchableOpacity>
@@ -484,6 +497,10 @@ function Field({ icon, caption, value, onPress, muted, accessibilityLabel }: { i
 }
 
 function PopBox({ children, up, maxHeight }: { children: React.ReactNode; up?: boolean; maxHeight?: number }) {
+  const wide = useBentoWide()
+  // PC: lista flutuante sobre o formulário. Celular: a lista entra no fluxo (empurra o conteúdo), pois
+  // filhos absolutos fora da área do ScrollView ficam cortados e sem toque no Android.
+  if (!wide) return <View style={[s.pop, s.popFlow, maxHeight ? { maxHeight } : null]}>{children}</View>
   return <View style={[s.pop, up ? { bottom: '100%', marginBottom: 6 } : { top: '100%', marginTop: 6 }, maxHeight ? { maxHeight } : null]}>{children}</View>
 }
 
@@ -496,20 +513,21 @@ function Row({ children, on, color, label, onPress }: { children: React.ReactNod
   )
 }
 
-function CalendarPop({ value, today, color, onConfirm }: { value: string; today: string; color: string; onConfirm: (v: string) => void }) {
+function CalendarPop({ value, today, color, onConfirm, wide, onClose }: { value: string; today: string; color: string; onConfirm: (v: string) => void; wide: boolean; onClose: () => void }) {
+  const { width: winW } = useWindowDimensions()
   const [draft, setDraft] = useState(value)
   const [view, setView] = useState(() => { const d = parse(value); return new Date(d.getFullYear(), d.getMonth(), 1) })
   const month = view.getMonth()
   const first = new Date(view.getFullYear(), month, 1)
   const cells = Array.from({ length: 42 }, (_, i) => new Date(view.getFullYear(), month, 1 - first.getDay() + i))
-  return (
-    <View style={s.calPop}>
+  const box = (
+    <View style={wide ? s.calPop : [s.calBox, { width: Math.min(340, winW - 32) }]}>
       <View style={s.calHead}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Mês anterior do calendário" style={s.calNav} onPress={() => setView(new Date(view.getFullYear(), month - 1, 1))}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Mês anterior do calendário" style={[s.calNav, !wide && s.calNavTouch]} onPress={() => setView(new Date(view.getFullYear(), month - 1, 1))}>
           <Ionicons name="chevron-back" size={18} color={P.text2} />
         </TouchableOpacity>
         <Text style={s.calTitle}>{MONTHS[month]} {view.getFullYear()}</Text>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Próximo mês do calendário" style={s.calNav} onPress={() => setView(new Date(view.getFullYear(), month + 1, 1))}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Próximo mês do calendário" style={[s.calNav, !wide && s.calNavTouch]} onPress={() => setView(new Date(view.getFullYear(), month + 1, 1))}>
           <Ionicons name="chevron-forward" size={18} color={P.text2} />
         </TouchableOpacity>
       </View>
@@ -530,16 +548,25 @@ function CalendarPop({ value, today, color, onConfirm }: { value: string; today:
           )
         })}
       </View>
-      <View style={s.calFoot}>
-        <Text style={s.calLong} numberOfLines={2}>{longDate(draft)}</Text>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Hoje" style={s.calBtnG} onPress={() => { setDraft(today); const d = parse(today); setView(new Date(d.getFullYear(), d.getMonth(), 1)) }}>
+      <View style={[s.calFoot, !wide && { flexWrap: 'wrap' }]}>
+        <Text style={[s.calLong, !wide && { flexBasis: '100%' }]} numberOfLines={2} maxFontSizeMultiplier={1.3}>{longDate(draft)}</Text>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Hoje" style={[s.calBtnG, !wide && s.calBtnTouch]} onPress={() => { setDraft(today); const d = parse(today); setView(new Date(d.getFullYear(), d.getMonth(), 1)) }}>
           <Text style={s.calBtnGText}>Hoje</Text>
         </TouchableOpacity>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Confirmar data" style={[s.calBtnP, { backgroundColor: color }]} onPress={() => onConfirm(draft)}>
-          <Text style={s.calBtnPText}>Confirmar</Text>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Confirmar data" style={[s.calBtnP, !wide && s.calBtnTouch, { backgroundColor: color }]} onPress={() => onConfirm(draft)}>
+          <Text style={s.calBtnPText} maxFontSizeMultiplier={1.3}>Confirmar</Text>
         </TouchableOpacity>
       </View>
     </View>
+  )
+  if (wide) return box
+  // Celular: o calendário abre numa janela própria, centralizada, por cima de tudo (e do teclado).
+  return (
+    <Modal transparent visible animationType="fade" statusBarTranslucent onRequestClose={onClose}>
+      <Pressable accessibilityLabel="Fechar calendário" style={s.calOverlay} onPress={onClose}>
+        <Pressable {...BP} onPress={() => {}}>{box}</Pressable>
+      </Pressable>
+    </Modal>
   )
 }
 
@@ -596,12 +623,17 @@ const s = StyleSheet.create({
   catText: { fontSize: 12, fontWeight: '600' },
   pm: { flexDirection: 'row', gap: 8 },
   pop: { position: 'absolute', left: 0, right: 0, zIndex: 60, backgroundColor: '#1D1D21', borderWidth: 1, borderColor: '#33333A', borderRadius: 18, padding: 6, ...({ boxShadow: '0 18px 40px rgba(0,0,0,.55)' } as any) },
+  popFlow: { position: 'relative', left: undefined, right: undefined, zIndex: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12 },
   rowText: { flex: 1, color: P.text, fontSize: 14, fontWeight: '600' },
   rowSub: { color: P.muted, fontSize: 12, textAlign: 'right' },
   popNote: { color: P.muted, fontSize: 11, paddingHorizontal: 12, paddingVertical: 6 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   calPop: { position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as any, top: '50%', left: '50%', width: 320, zIndex: 80, ...({ transform: 'translate(-50%, -50%)' } as any), backgroundColor: '#1D1D21', borderWidth: 1, borderColor: '#33333A', borderRadius: 20, padding: 14, ...({ boxShadow: '0 18px 40px rgba(0,0,0,.55)' } as any) },
+  calOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: 16 },
+  calBox: { backgroundColor: '#1D1D21', borderWidth: 1, borderColor: '#33333A', borderRadius: 20, padding: 14 },
+  calNavTouch: { width: 44, height: 44, borderRadius: 22 },
+  calBtnTouch: { minHeight: 44, justifyContent: 'center' },
   calHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
   calNav: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   calTitle: { color: P.text, fontSize: 14, fontWeight: '800' },

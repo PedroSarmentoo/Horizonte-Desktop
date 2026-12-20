@@ -1,6 +1,6 @@
 // context/ThemeContext.tsx
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react'
-import { useColorScheme } from 'react-native'
+import { Appearance, Platform, useColorScheme } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { getThemeColors, ThemeColors, PRIMARY_COLORS } from '@/constants/theme'
 import { recoverPendingRestore } from '@/lib/backup'
@@ -68,6 +68,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // Paleta Bento (P) segue a cor principal; roda antes de os filhos renderizarem.
   applyPrimary(primaryColor)
   const isDark = activeScheme === 'dark'
+  // Diálogos, teclado e Switch nativos seguem o esquema do sistema; com o tema forçado escuro, força o esquema do app também.
+  useEffect(() => {
+    if (Platform.OS === 'web') return
+    try { Appearance.setColorScheme(FORCE_DARK ? 'dark' : themeMode === 'system' ? null : themeMode) } catch { /* ignora */ }
+  }, [themeMode])
 
   if (loading) {
     return null; // Prevents FOUC

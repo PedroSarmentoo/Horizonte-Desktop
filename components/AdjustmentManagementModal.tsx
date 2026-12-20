@@ -116,6 +116,7 @@ export function AdjustmentManagementModal({ visible, onClose }: AdjustmentManage
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
+      statusBarTranslucent
       onRequestClose={onClose}
     >
       <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -170,7 +171,7 @@ export function AdjustmentManagementModal({ visible, onClose }: AdjustmentManage
           )}
         </ScrollView>
 
-        <Modal visible={!!editingTx} transparent animationType="fade" onRequestClose={() => setEditingTx(null)}>
+        <Modal visible={!!editingTx} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setEditingTx(null)}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay}>
             <View style={[styles.modalContent, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <Text style={[styles.modalTitle, { color: colors.foreground }]}>Editar Ajuste</Text>
@@ -244,7 +245,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   title: { fontSize: 17, fontWeight: '700' },
-  closeBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  closeBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   content: { padding: 16, gap: 12 },
   emptyState: { alignItems: 'center', justifyContent: 'center', marginTop: 100, gap: 12 },
   emptyText: { fontSize: 15, fontWeight: '500' },
@@ -256,21 +257,21 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: 12,
   },
-  cardInfo: { flex: 1, gap: 2 },
+  cardInfo: { flex: 1, minWidth: 0, gap: 2 },
   txDesc: { fontSize: 15, fontWeight: '600' },
   txAccount: { fontSize: 12 },
-  cardRight: { alignItems: 'flex-end', gap: 8 },
+  cardRight: { alignItems: 'flex-end', gap: 4, flexShrink: 0 },
   txAmount: { fontSize: 15, fontWeight: '700', marginBottom: 4 },
-  actionBtn: { padding: 4 },
+  actionBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContent: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 40, borderWidth: 1, gap: 16 },
+  modalContent: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 40, borderWidth: 1, gap: 16, maxHeight: '95%' },
   modalTitle: { fontSize: 20, fontWeight: '700', marginBottom: 8 },
   field: { gap: 6 },
   label: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase' },
   amountInput: { fontSize: 32, fontWeight: '700', borderBottomWidth: 1, paddingBottom: 4 },
   input: { borderWidth: 1, borderRadius: 10, padding: 12, fontSize: 15 },
   typeSelector: { flexDirection: 'row', borderRadius: 12, padding: 4, gap: 4, marginTop: 8 },
-  typeBtn: { flex: 1, paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
+  typeBtn: { flex: 1, minHeight: 44, justifyContent: 'center', paddingHorizontal: 4, paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
   modalActions: { flexDirection: 'row', gap: 12, marginTop: 8 },
   cancelBtn: { flex: 1, paddingVertical: 16, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
   cancelBtnText: { fontSize: 15, fontWeight: '600' },

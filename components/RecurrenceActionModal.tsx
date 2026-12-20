@@ -1,6 +1,7 @@
 // components/RecurrenceActionModal.tsx
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Modal } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Modal, ScrollView, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/hooks/useTheme';
 
@@ -14,18 +15,20 @@ interface RecurrenceActionModalProps {
 
 export function RecurrenceActionModal({ visible, actionType, onClose, onSelect, busy = false }: RecurrenceActionModalProps) {
   const { colors } = useTheme();
-  
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const title = actionType === 'delete' ? 'Apagar Lançamento' : 'Editar Lançamento';
   const subtitle = busy ? 'Aguarde a conclusão da operação...' : 'Este lançamento faz parte de uma recorrência ou parcelamento. Como deseja prosseguir?';
   const verb = actionType === 'delete' ? 'Exclui' : 'Altera';
   const colorBase = actionType === 'delete' ? colors.destructive : colors.primary;
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={() => { if (!busy) onClose(); }}>
+    <Modal visible={visible} transparent animationType="slide" statusBarTranslucent onRequestClose={() => { if (!busy) onClose(); }}>
       <View style={styles.overlay}>
-        <View style={[styles.content, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <View style={[styles.content, { backgroundColor: colors.card, borderColor: colors.border, maxHeight: height * 0.92, paddingBottom: Math.max(insets.bottom, 16) + 24 }]}>
+          <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 0 }}>
           <View style={styles.header}>
-            <Text style={[styles.title, { color: colors.foreground }]}>{title}</Text>
+            <Text style={[styles.title, { color: colors.foreground }]} numberOfLines={2} maxFontSizeMultiplier={1.3}>{title}</Text>
             <TouchableOpacity disabled={busy} accessibilityLabel="Fechar" onPress={onClose} style={styles.closeBtn}>
               <Ionicons name="close" size={24} color={colors.foreground} />
             </TouchableOpacity>
@@ -58,6 +61,7 @@ export function RecurrenceActionModal({ visible, actionType, onClose, onSelect, 
               </View>
             </TouchableOpacity>
           </View>
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -66,14 +70,14 @@ export function RecurrenceActionModal({ visible, actionType, onClose, onSelect, 
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
-  content: { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, padding: 24, paddingBottom: 40 },
+  content: { borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, padding: 24, paddingBottom: 40, overflow: 'hidden' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  title: { fontSize: 20, fontWeight: '700' },
-  closeBtn: { padding: 4 },
+  title: { fontSize: 20, fontWeight: '700', flexShrink: 1 },
+  closeBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -8 },
   subtitle: { fontSize: 14, marginBottom: 24, lineHeight: 20 },
   optionsContainer: { gap: 12 },
   optionBtn: { flexDirection: 'row', alignItems: 'center', padding: 16, borderRadius: 16, borderWidth: 1, gap: 16 },
   optionTextWrap: { flex: 1 },
   optionTitle: { fontSize: 16, fontWeight: '600', marginBottom: 2 },
-  optionDesc: { fontSize: 12 },
+  optionDesc: { fontSize: 12, flexShrink: 1 },
 });

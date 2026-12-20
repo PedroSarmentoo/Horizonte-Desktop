@@ -11,13 +11,14 @@ import {
   Platform,
   Alert,
   Switch,
-  useWindowDimensions,
+  // Original: useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/useTheme';
 import { useStoreContext } from '@/context/StoreContext';
 import { ProjetosBento } from './ProjetosBento';
+import { useBentoWide } from '../bento';
 
 const PROJECT_COLORS = [
   '#FF3B30', '#FF9500', '#FFCC00', '#4CD964', '#5AC8FA', '#007AFF', '#5856D6', '#FF2D55'
@@ -26,8 +27,9 @@ const PROJECT_COLORS = [
 export function ProjetosScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { width: windowWidth, fontScale } = useWindowDimensions();
-  const wide = windowWidth / fontScale >= 1100; // PC: cartões em 2 colunas
+  // Original: const { width: windowWidth, fontScale } = useWindowDimensions();
+  // Original: const wide = windowWidth / fontScale >= 1100; // PC: cartões em 2 colunas
+  const wide = useBentoWide(); // PC: cartões em 2 colunas (alinhado com bento.tsx)
   const bento = true; // Bento escuro também no celular (layout compacto dentro do componente)
   const { transactions, projects, getProjectStats, addProject, updateProject, deleteProject } = useStoreContext();
 
@@ -151,10 +153,11 @@ export function ProjetosScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: insets.top + 20 }]}>
-        <View>
-          <Text style={[styles.headerTitle, { color: colors.foreground }]}>Projetos</Text>
-          <Text style={[styles.headerSubtitle, { color: colors.mutedForeground }]}>
+      {/* Original: header sem gap/flexWrap, container do título sem flex:1/minWidth e botão sem minHeight:44 */}
+      <View style={[styles.header, { paddingTop: insets.top + 20, paddingHorizontal: wide ? 20 : 16 }]}>
+        <View style={{ flex: 1, minWidth: 140 }}>
+          <Text style={[styles.headerTitle, { color: colors.foreground }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>Projetos</Text>
+          <Text style={[styles.headerSubtitle, { color: colors.mutedForeground }]} numberOfLines={1}>
             Centro de Custos
           </Text>
         </View>
@@ -164,11 +167,12 @@ export function ProjetosScreen() {
           accessibilityRole="button"
           accessibilityLabel="Criar novo projeto"
         >
-          <Text style={styles.newProjectBtnText}>Novo Projeto</Text>
+          <Text style={styles.newProjectBtnText} numberOfLines={1}>Novo Projeto</Text>
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={[styles.content, wide && styles.wideContent]} showsVerticalScrollIndicator={false}>
+      {/* Original: contentContainerStyle={[styles.content, wide && styles.wideContent]} */}
+      <ScrollView contentContainerStyle={[styles.content, !wide && { paddingHorizontal: 14 }, wide && styles.wideContent, { paddingBottom: insets.bottom + 96 }]} showsVerticalScrollIndicator={false}>
         {projectStats.length === 0 ? (
           <View style={styles.emptyState}>
             <Ionicons name="briefcase-outline" size={64} color={colors.mutedForeground} style={{ opacity: 0.5 }} />
@@ -245,7 +249,7 @@ export function ProjetosScreen() {
             );
           })
         )}
-        <View style={{ height: 100 }} />
+        {/* Original: <View style={{ height: 100 }} /> (substituído por paddingBottom com insets.bottom no contentContainerStyle) */}
       </ScrollView>
 
       <Modal
@@ -258,29 +262,32 @@ export function ProjetosScreen() {
           style={{ flex: 1, backgroundColor: colors.background }}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
+          {/* Original: botões do modalHeader sem área mínima de 44dp/hitSlop e modalTitle sem flex:1/numberOfLines */}
           <View style={[styles.modalHeader, { borderBottomColor: colors.border, paddingTop: Math.max(insets.top, 16) }]}>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Fechar formulário" onPress={() => setModalVisible(false)}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Fechar formulário" onPress={() => setModalVisible(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={{ minWidth: 44, minHeight: 44, alignItems: 'flex-start', justifyContent: 'center' }}>
               <Ionicons name="close" size={24} color={colors.foreground} />
             </TouchableOpacity>
-            <Text style={[styles.modalTitle, { color: colors.foreground }]}>
+            <Text style={[styles.modalTitle, { color: colors.foreground, flex: 1, textAlign: 'center' }]} numberOfLines={1}>
               {editingProjectId ? 'Editar Projeto' : 'Novo Projeto'}
             </Text>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Salvar projeto" onPress={handleAddProject} disabled={saving}>
-              <Text style={[styles.saveBtnText, { color: saving ? colors.mutedForeground : colors.primary }]}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Salvar projeto" onPress={handleAddProject} disabled={saving} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={{ minWidth: 44, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' }}>
+              <Text style={[styles.saveBtnText, { color: saving ? colors.mutedForeground : colors.primary }]} numberOfLines={1}>
                 {saving ? 'Salvando...' : 'Salvar'}
               </Text>
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.modalContent} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          {/* Original: <ScrollView style={styles.modalContent} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }} ...> */}
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.modalContent, { paddingBottom: insets.bottom + 32 }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             {!!formError && <Text accessibilityRole="alert" style={[styles.formError, { color: colors.destructive }]}>{formError}</Text>}
             <View style={styles.field}>
               <Text style={[styles.label, { color: colors.mutedForeground }]}>Tipo</Text>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
+              {/* Original: <View style={{ flexDirection: 'row', gap: 8 }}> sem flexWrap e botões sem minHeight/minWidth */}
+              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                 {([['projeto', 'Projeto'], ['limite', 'Orçamento limite']] as const).map(([k, title]) => (
                   <TouchableOpacity key={k} accessibilityRole="button" accessibilityLabel={`Tipo ${title}`} accessibilityState={{ selected: newProjectKind === k }} onPress={() => setNewProjectKind(k)}
-                    style={{ flex: 1, padding: 12, borderRadius: 10, borderWidth: 1, alignItems: 'center', borderColor: newProjectKind === k ? colors.primary : colors.border, backgroundColor: newProjectKind === k ? colors.primary + '22' : colors.card }}>
-                    <Text style={{ color: colors.foreground, fontWeight: newProjectKind === k ? '700' : '500' }}>{title}</Text>
+                    style={{ flex: 1, minWidth: 130, minHeight: 44, padding: 12, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center', borderColor: newProjectKind === k ? colors.primary : colors.border, backgroundColor: newProjectKind === k ? colors.primary + '22' : colors.card }}>
+                    <Text style={{ color: colors.foreground, fontWeight: newProjectKind === k ? '700' : '500', textAlign: 'center' }}>{title}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -317,9 +324,14 @@ export function ProjetosScreen() {
             <View style={styles.field}>
               <Text style={[styles.label, { color: colors.mutedForeground }]}>Cor do Projeto</Text>
               <View style={styles.colorRow}>
+                {/* Original: colorCircle 32x32 sem hitSlop nem accessibilityRole/Label */}
                 {PROJECT_COLORS.map(c => (
                   <TouchableOpacity
                     key={c}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Cor ${c}`}
+                    accessibilityState={{ selected: newProjectColor === c }}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                     style={[
                       styles.colorCircle,
                       { backgroundColor: c },
@@ -331,8 +343,9 @@ export function ProjetosScreen() {
               </View>
             </View>
             
-            <View style={[styles.field, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }]}>
-              <View>
+            {/* Original: <View> dos textos sem flex:1/minWidth:0, empurrando o Switch para fora da tela no celular */}
+            <View style={[styles.field, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 10 }]}>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={[styles.label, { color: colors.foreground, marginBottom: 2 }]}>Projeto Ativo</Text>
                 <Text style={{ color: colors.mutedForeground, fontSize: 13 }}>Projetos inativos não aparecem no quadro da tela inicial.</Text>
               </View>
@@ -351,10 +364,12 @@ export function ProjetosScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { paddingHorizontal: 20, paddingBottom: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  // Original: header: { paddingHorizontal: 20, paddingBottom: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  header: { paddingHorizontal: 20, paddingBottom: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
   headerTitle: { fontSize: 28, fontWeight: '800' },
   headerSubtitle: { fontSize: 15, marginTop: 4 },
-  newProjectBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
+  // Original: newProjectBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
+  newProjectBtn: { paddingHorizontal: 16, paddingVertical: 10, minHeight: 44, justifyContent: 'center', borderRadius: 8, flexShrink: 0 },
   newProjectBtnText: { color: '#FFF', fontWeight: '600', fontSize: 14 },
   content: { padding: 20, gap: 16 },
   wideContent: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' },
@@ -384,16 +399,20 @@ const styles = StyleSheet.create({
   progressBarFill: { height: '100%', borderRadius: 4 },
   budgetLabels: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 6 },
   budgetLabelText: { fontSize: 12, fontWeight: '500' },
+  // Original: modalHeader sem gap e padding: 20 fixo
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 20,
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingBottom: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   modalTitle: { fontSize: 17, fontWeight: '600' },
   saveBtnText: { fontSize: 16, fontWeight: '600' },
-  modalContent: { padding: 20, gap: 24 },
+  // Original: modalContent: { padding: 20, gap: 24 },
+  modalContent: { padding: 20, gap: 4 },
   field: { gap: 8, marginBottom: 20 },
   label: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase' },
   input: { borderWidth: 1, borderRadius: 10, padding: 14, fontSize: 16 },

@@ -10,11 +10,15 @@ import { StoreProvider } from '@/context/StoreContext'
 import { ThemeProvider, useThemeContext } from '@/context/ThemeContext'
 
 // Suprime warning falso-positivo do Reanimated 3.16 com Switch nativo (bug conhecido)
-import { LogBox as RNLogBox, Platform, Text, View, useWindowDimensions } from 'react-native'
+import { LogBox as RNLogBox, Platform, Text, TextInput, View, useWindowDimensions } from 'react-native'
 import { loadServerStorage, refreshServerStorage } from '@/lib/serverStorage'
 import { cloudBridge } from '@/lib/cloudBridge'
 import { installWebFont } from '@/lib/webFont'
 import { useStoreContext } from '@/context/StoreContext'
+import { P } from '@/constants/palette'
+// Celular: limita a escala de fonte do sistema (usuário com fonte "enorme" quebrava blocos, abas e botões).
+// 1.5 mantém o texto bem maior que o padrão sem estourar as telas; ver FONT_CAP em components/bento.tsx.
+for (const C of [Text, TextInput] as any[]) C.defaultProps = { ...C.defaultProps, maxFontSizeMultiplier: 1.5 }
 RNLogBox.ignoreLogs([
   "It looks like you might be using shared value's .value inside reanimated inline style",
 ])
@@ -66,7 +70,7 @@ function AppContent() {
 
   return (
     <NavThemeProvider value={customNavTheme}>
-      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <StatusBar style={isDark ? 'light' : 'dark'} backgroundColor={colors.background} />
       <Stack screenOptions={{ 
         headerShown: false,
         contentStyle: { backgroundColor: colors.background },
@@ -107,7 +111,7 @@ function StorageGate({ children }: { children: React.ReactNode }) {
   }, [])
   if (state === 'ready') return <>{children}</>
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#121212', padding: 24 }}>
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: P.bg, padding: 24 }}>
       <Text style={{ color: '#fff', fontSize: 16, textAlign: 'center' }}>
         {state === 'loading' ? 'Carregando dados…' : `Não foi possível carregar os dados: ${state}. Verifique se o servidor está em execução e recarregue a página.`}
       </Text>

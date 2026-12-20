@@ -119,14 +119,14 @@ export function TagManagementModal({ visible, onClose }: TagManagementModalProps
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleClose}>
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" statusBarTranslucent onRequestClose={handleClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={[styles.container, { backgroundColor: colors.background }]}>
         <View style={[styles.header, { borderBottomColor: colors.border, paddingTop: insets.top + 16 }]}>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Fechar categorias" onPress={handleClose} style={{ padding: 8 }}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Fechar categorias" onPress={handleClose} style={styles.closeBtn}>
             <Ionicons name="close" size={24} color={colors.foreground} />
           </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: colors.foreground }]}>Gerenciar Categorias</Text>
-          <View style={{ width: 40 }} />
+          <Text style={[styles.headerTitle, { color: colors.foreground }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>Gerenciar Categorias</Text>
+          <View style={{ width: 44 }} />
         </View>
 
         <ScrollView 
@@ -226,7 +226,7 @@ export function TagManagementModal({ visible, onClose }: TagManagementModalProps
                 <View style={[styles.tagIcon, { backgroundColor: tag.color + '20' }]}>
                   <Ionicons name={tag.icon as any} size={20} color={tag.color} />
                 </View>
-                <Text style={[styles.tagName, { color: colors.foreground }]}>{tag.label}</Text>
+                <Text style={[styles.tagName, { color: colors.foreground }]} numberOfLines={2}>{tag.label}</Text>
                 <View style={styles.tagActions}>
                   <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Editar categoria ${tag.label}`} onPress={() => handleEdit(tag)} style={styles.actionBtn}>
                     <Ionicons name="pencil" size={20} color={colors.primary} />
@@ -254,7 +254,8 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  headerTitle: { fontSize: 17, fontWeight: '600' },
+  headerTitle: { fontSize: 17, fontWeight: '600', flex: 1, textAlign: 'center', marginHorizontal: 8 },
+  closeBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   content: { padding: 20 },
   form: { padding: 16, borderRadius: 16, borderWidth: 1, gap: 16 },
   formTitle: { fontSize: 16, fontWeight: '700' },
@@ -278,9 +279,9 @@ const styles = StyleSheet.create({
     marginRight: 10,
     marginBottom: 4
   },
-  formActions: { flexDirection: 'row', gap: 12, marginTop: 8 },
-  cancelBtn: { flex: 1, height: 48, borderRadius: 12, borderWidth: 1, justifyContent: 'center', alignItems: 'center' },
-  saveBtn: { flex: 2, height: 48, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
+  formActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 },
+  cancelBtn: { flex: 1, minWidth: 110, minHeight: 48, borderRadius: 12, borderWidth: 1, justifyContent: 'center', alignItems: 'center' },
+  saveBtn: { flex: 2, minWidth: 140, minHeight: 48, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
   saveBtnText: { color: '#FFF', fontWeight: '700' },
   formError: { fontSize: 14, fontWeight: '600' },
   sectionTitle: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', marginBottom: 12 },
@@ -289,5 +290,5 @@ const styles = StyleSheet.create({
   tagIcon: { width: 40, height: 40, borderRadius: 10, justifyContent: 'center', alignItems: 'center', marginRight: 12 },
   tagName: { flex: 1, fontSize: 15, fontWeight: '500' },
   tagActions: { flexDirection: 'row', gap: 8 },
-  actionBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
+  actionBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
 });

@@ -41,9 +41,9 @@ export function CategoryTransactionsModal({ category, transactions, onClose }: C
             <Ionicons name="close" size={20} color={colors.foreground} />
           </TouchableOpacity>
           <View style={styles.headerInfo}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 4 }}>
               <View style={[styles.tagColorDot, { backgroundColor: tagInfo?.color || colors.primary }]} />
-              <Text style={[styles.title, { color: colors.foreground }]}>{category}</Text>
+              <Text numberOfLines={2} style={[styles.title, { color: colors.foreground, flexShrink: 1 }]}>{category}</Text>
             </View>
             <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
               {categoryTransactions.length} lançamento{categoryTransactions.length !== 1 && 's'}
@@ -53,7 +53,7 @@ export function CategoryTransactionsModal({ category, transactions, onClose }: C
 
         <View style={[styles.summaryCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.summaryLabel, { color: colors.mutedForeground }]}>Total Gasto</Text>
-          <Text style={[styles.summaryValue, { color: colors.destructive }]}>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.summaryValue, { color: colors.destructive }]}>
             - {formatCurrency(totalAmount)}
           </Text>
         </View>
@@ -111,6 +111,7 @@ const styles = StyleSheet.create({
   },
   headerInfo: {
     flex: 1,
+    minWidth: 0,
   },
   title: {
     fontSize: 20,
@@ -126,7 +127,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   summaryCard: {
-    margin: 20,
+    marginHorizontal: 20,
+    marginVertical: 16,
     padding: 20,
     borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,

@@ -55,6 +55,7 @@ function MenuItem({ icon, label, value, onPress, danger, disabled = false, color
           color={danger ? colors.destructive : colors.primary}
         />
       </View>
+      {/* Original:
       <Text style={[styles.menuLabel, { color: danger ? colors.destructive : colors.foreground }]}>
         {label}
       </Text>
@@ -63,6 +64,16 @@ function MenuItem({ icon, label, value, onPress, danger, disabled = false, color
       )}
       {onPress && (
         <Ionicons name="chevron-forward" size={16} color={colors.mutedForeground} />
+      )}
+      */}
+      <Text numberOfLines={2} ellipsizeMode="tail" style={[styles.menuLabel, { color: danger ? colors.destructive : colors.foreground }]}>
+        {label}
+      </Text>
+      {!!value && (
+        <Text numberOfLines={1} ellipsizeMode="tail" style={[styles.menuValue, { color: colors.mutedForeground }]}>{value}</Text>
+      )}
+      {onPress && (
+        <Ionicons name="chevron-forward" size={16} color={colors.mutedForeground} style={{ flexShrink: 0 }} />
       )}
     </TouchableOpacity>
   )
@@ -379,10 +390,12 @@ export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavig
   const cloudPanel = Platform.OS === 'web' ? <CloudWebPanel embedded={isBento} /> : <CloudSyncPanel />
 
   return (
+    // Original: <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={isBento ? undefined : [styles.content, wide && styles.contentWide]} showsVerticalScrollIndicator={false}>
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.background }}
       contentContainerStyle={isBento ? undefined : [styles.content, wide && styles.contentWide]}
       showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
     >
       {isBento ? (
         <MenuBento
@@ -443,29 +456,34 @@ export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavig
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.modalTitle, { color: colors.foreground }]}>Tema</Text>
-            {[
-              { id: 'system', label: 'Automático (Sistema)' },
-              { id: 'light', label: 'Desativado (Claro)' },
-              { id: 'dark', label: 'Ativado (Escuro)' }
-            ].map(option => (
-              <TouchableOpacity
-                key={option.id}
-                accessibilityRole="radio"
-                accessibilityLabel={`Tema ${option.label}`}
-                accessibilityState={{ selected: themeMode === option.id }}
-                style={[styles.modalOption, themeMode === option.id && { backgroundColor: colors.primary + '15' }]}
-                onPress={() => {
-                  setThemeMode(option.id as any);
-                  setThemeModalVisible(false);
-                }}
-              >
-                <Text style={{ color: themeMode === option.id ? colors.primary : colors.foreground, fontSize: 16, fontWeight: themeMode === option.id ? '700' : '500' }}>
-                  {option.label}
-                </Text>
-                {themeMode === option.id && <Ionicons name="checkmark-circle" size={20} color={colors.primary} />}
-              </TouchableOpacity>
-            ))}
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Fechar seleção de tema" style={styles.modalCloseBtn} onPress={() => setThemeModalVisible(false)}>
+            {/* Original: opções renderizadas direto no View sem ScrollView interno e sem flexShrink/minWidth no Text */}
+            <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
+              {[
+                { id: 'system', label: 'Automático (Sistema)' },
+                { id: 'light', label: 'Desativado (Claro)' },
+                { id: 'dark', label: 'Ativado (Escuro)' }
+              ].map(option => (
+                <TouchableOpacity
+                  key={option.id}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`Tema ${option.label}`}
+                  accessibilityState={{ selected: themeMode === option.id }}
+                  style={[styles.modalOption, themeMode === option.id && { backgroundColor: colors.primary + '15' }]}
+                  onPress={() => {
+                    setThemeMode(option.id as any);
+                    setThemeModalVisible(false);
+                  }}
+                >
+                  {/* Original: <Text style={{ color: themeMode === option.id ? colors.primary : colors.foreground, fontSize: 16, fontWeight: themeMode === option.id ? '700' : '500' }}> */}
+                  <Text style={{ flex: 1, flexShrink: 1, minWidth: 0, color: themeMode === option.id ? colors.primary : colors.foreground, fontSize: 16, fontWeight: themeMode === option.id ? '700' : '500' }}>
+                    {option.label}
+                  </Text>
+                  {themeMode === option.id && <Ionicons name="checkmark-circle" size={20} color={colors.primary} style={{ flexShrink: 0 }} />}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+            {/* Original: <TouchableOpacity ... style={styles.modalCloseBtn} ...> */}
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Fechar seleção de tema" style={[styles.modalCloseBtn, { borderTopColor: colors.border }]} onPress={() => setThemeModalVisible(false)}>
               <Text style={{ color: colors.primary, fontSize: 16, fontWeight: '600' }}>Fechar</Text>
             </TouchableOpacity>
           </View>
@@ -476,22 +494,26 @@ export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavig
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.modalTitle, { color: colors.foreground }]}>Cor Principal</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16, marginBottom: 24 }}>
-              {PRIMARY_COLORS.map(color => (
-                <TouchableOpacity
-                  key={color.value}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Usar cor ${color.label}`}
-                  accessibilityState={{ selected: primaryColor === color.value }}
-                  style={[styles.colorCircle, { backgroundColor: color.value }, primaryColor === color.value && { borderWidth: 3, borderColor: colors.foreground }]}
-                  onPress={() => {
-                    setPrimaryColor(color.value);
-                    setColorModalVisible(false);
-                  }}
-                />
-              ))}
-            </View>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Fechar seleção de cor" style={styles.modalCloseBtn} onPress={() => setColorModalVisible(false)}>
+            {/* Original: <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16, marginBottom: 24 }}> sem ScrollView */}
+            <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16, marginBottom: 24 }}>
+                {PRIMARY_COLORS.map(color => (
+                  <TouchableOpacity
+                    key={color.value}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Usar cor ${color.label}`}
+                    accessibilityState={{ selected: primaryColor === color.value }}
+                    style={[styles.colorCircle, { backgroundColor: color.value }, primaryColor === color.value && { borderWidth: 3, borderColor: colors.foreground }]}
+                    onPress={() => {
+                      setPrimaryColor(color.value);
+                      setColorModalVisible(false);
+                    }}
+                  />
+                ))}
+              </View>
+            </ScrollView>
+            {/* Original: <TouchableOpacity ... style={styles.modalCloseBtn} ...> */}
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Fechar seleção de cor" style={[styles.modalCloseBtn, { borderTopColor: colors.border }]} onPress={() => setColorModalVisible(false)}>
               <Text style={{ color: colors.primary, fontSize: 16, fontWeight: '600' }}>Fechar</Text>
             </TouchableOpacity>
           </View>
@@ -526,16 +548,24 @@ const styles = StyleSheet.create({
   statValue: { fontSize: 22, fontWeight: '700' },
   statLabel: { fontSize: 11 },
   sectionTitle: { fontSize: 11, fontWeight: '600', letterSpacing: 0.8, marginTop: 8, marginLeft: 4 },
-  section: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
-  menuItem: { flexDirection: 'row', alignItems: 'center', padding: 14, gap: 12 },
-  menuIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  menuLabel: { flex: 1, fontSize: 15, fontWeight: '400' },
-  menuValue: { fontSize: 14 },
+  // Original: section: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
+  section: { borderRadius: 16, borderWidth: 1, overflow: 'hidden', minWidth: 0 },
+  // Original: menuItem: { flexDirection: 'row', alignItems: 'center', padding: 14, gap: 12 },
+  menuItem: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingVertical: 13, paddingHorizontal: 12, gap: 10 },
+  // Original: menuIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  menuIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  // Original: menuLabel: { flex: 1, fontSize: 15, fontWeight: '400' },
+  menuLabel: { flex: 1, flexShrink: 1, minWidth: 0, fontSize: 15, fontWeight: '400' },
+  // Original: menuValue: { fontSize: 14 },
+  menuValue: { flexShrink: 1, maxWidth: '42%', textAlign: 'right', fontSize: 14 },
   footer: { textAlign: 'center', fontSize: 12, marginTop: 8 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 24 },
-  modalContent: { width: '100%', borderRadius: 20, borderWidth: 1, padding: 24 },
+  // Original: modalContent: { width: '100%', borderRadius: 20, borderWidth: 1, padding: 24 },
+  modalContent: { width: '100%', maxWidth: 420, maxHeight: '85%', borderRadius: 20, borderWidth: 1, padding: 24 },
   modalTitle: { fontSize: 18, fontWeight: '700', marginBottom: 16, textAlign: 'center' },
-  modalOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 16, borderRadius: 12, marginBottom: 8 },
-  modalCloseBtn: { alignItems: 'center', paddingTop: 16, marginTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(0,0,0,0.1)' },
+  // Original: modalOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 16, borderRadius: 12, marginBottom: 8 },
+  modalOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 48, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 12, marginBottom: 8 },
+  // Original: modalCloseBtn: { alignItems: 'center', paddingTop: 16, marginTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(0,0,0,0.1)' },
+  modalCloseBtn: { alignItems: 'center', justifyContent: 'center', minHeight: 48, paddingVertical: 12, marginTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(0,0,0,0.1)' },
   colorCircle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 })

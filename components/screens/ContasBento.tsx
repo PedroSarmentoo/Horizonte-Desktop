@@ -109,10 +109,10 @@ export function ContasBento({ index, accounts, primaryId, onAdd, onEdit, onDelet
             {positiveSum > 0 ? positive.map(a => <View key={a.id} style={{ flex: Math.max(0.5, ((index.balances.get(a.id) || 0) / positiveSum) * 100), backgroundColor: a.color || P.accent, borderRadius: 99 }} />) : <View style={{ flex: 1, backgroundColor: P.line, borderRadius: 99 }} />}
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 18, marginTop: 12 }}>
-            {positive.map(a => <Text key={a.id} style={{ fontSize: 12, color: P.muted }}><Text style={{ color: a.color || P.accent }}>● </Text>{a.name} · {Math.round(((index.balances.get(a.id) || 0) / positiveSum) * 100)}%</Text>)}
+            {positive.map(a => <Text key={a.id} numberOfLines={1} style={{ fontSize: 12, color: P.muted, maxWidth: '100%' }}><Text style={{ color: a.color || P.accent }}>● </Text>{a.name} · {Math.round(((index.balances.get(a.id) || 0) / positiveSum) * 100)}%</Text>)}
           </View>
         </View>
-        <View style={{ flexDirection: 'row', gap: 12, marginTop: wide ? 34 : 22 }}>
+        <View style={{ flexDirection: 'row', flexWrap: wide ? 'nowrap' : 'wrap', gap: 12, marginTop: wide ? 34 : 22 }}>
           <View style={s.mini}><Text style={{ fontSize: 12, color: P.muted }}>Entradas no mês</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: wide ? 19 : 16, fontWeight: '700', color: P.upSoft, marginTop: 2 }}>{money(summary.income)}</Text></View>
           <View style={s.mini}><Text style={{ fontSize: 12, color: P.muted }}>Saídas no mês</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: wide ? 19 : 16, fontWeight: '700', color: P.downSoft, marginTop: 2 }}>{money(summary.expense)}</Text></View>
         </View>
@@ -126,8 +126,8 @@ export function ContasBento({ index, accounts, primaryId, onAdd, onEdit, onDelet
         <View style={{ marginTop: 16, gap: 12 }}>
           {invoices.map(({ card, total: t, open }) => <View key={card.id}>
             <View style={s.between}>
-              <Text style={{ fontSize: 12, color: P.muted }}>{card.name}{open ? ` · ${ddmm(open.due)}` : ''}</Text>
-              <Text style={{ fontSize: 12, color: P.muted }}>{money(t)}</Text>
+              <Text numberOfLines={1} style={{ fontSize: 12, color: P.muted, flex: 1, minWidth: 0 }}>{card.name}{open ? ` · ${ddmm(open.due)}` : ''}</Text>
+              <Text numberOfLines={1} style={{ fontSize: 12, color: P.muted, flexShrink: 0 }}>{money(t)}</Text>
             </View>
             <View style={{ marginTop: 5 }}><Bar value={invoiceSum > 0 ? t / invoiceSum : 0} color={card.color || P.accent} /></View>
           </View>)}
@@ -164,7 +164,7 @@ export function ContasBento({ index, accounts, primaryId, onAdd, onEdit, onDelet
         const balance = index.balances.get(account.id) || 0
         const primary = account.id === primaryId
         return <View key={account.id} style={span(3, undefined, 12)}>
-          <Card tint={color} style={{ padding: 20, gap: 4, minHeight: wide ? 190 : 150, flex: 1 }}>
+          <Card tint={color} style={{ padding: 20, gap: 4, minHeight: wide ? 190 : 150, flexGrow: 1 }}>
             <View style={s.between}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
                 <Ionicons name={account.icon as any} size={16} color={light} />
@@ -173,9 +173,9 @@ export function ContasBento({ index, accounts, primaryId, onAdd, onEdit, onDelet
               <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
                 {primary
                   ? <Ionicons name="star" size={17} color={P.accent} />
-                  : <TouchableOpacity onPress={() => onSetPrimary(account.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Definir ${account.name} como conta principal`}><Ionicons name="star-outline" size={17} color={P.accent} /></TouchableOpacity>}
-                <TouchableOpacity onPress={() => onEdit(account)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Editar ${account.name}`}><Ionicons name="pencil-outline" size={17} color={P.muted} /></TouchableOpacity>
-                <TouchableOpacity onPress={() => onDelete(account)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Excluir ${account.name}`}><Ionicons name="trash-outline" size={17} color={P.down} /></TouchableOpacity>
+                  : <TouchableOpacity onPress={() => onSetPrimary(account.id)} hitSlop={12} accessibilityRole="button" accessibilityLabel={`Definir ${account.name} como conta principal`}><Ionicons name="star-outline" size={17} color={P.accent} /></TouchableOpacity>}
+                <TouchableOpacity onPress={() => onEdit(account)} hitSlop={12} accessibilityRole="button" accessibilityLabel={`Editar ${account.name}`}><Ionicons name="pencil-outline" size={17} color={P.muted} /></TouchableOpacity>
+                <TouchableOpacity onPress={() => onDelete(account)} hitSlop={12} accessibilityRole="button" accessibilityLabel={`Excluir ${account.name}`}><Ionicons name="trash-outline" size={17} color={P.down} /></TouchableOpacity>
               </View>
             </View>
             <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: wide ? 26 : 28, fontWeight: '800', color: balance < 0 ? P.downSoft : P.text, marginTop: 10 }}>{money(balance)}</Text>
@@ -206,25 +206,25 @@ export function ContasBento({ index, accounts, primaryId, onAdd, onEdit, onDelet
         const closed = left !== null && left < 0
         const pill = left === null ? null : closed ? { t: 'fatura fechada', c: P.upSoft, b: P.upBg } : { t: left === 0 ? 'fecha hoje' : `fecha em ${left} dia${left !== 1 ? 's' : ''}`, c: '#FCD34D', b: '#3D2800' }
         return <View key={card.id} style={span(6)}>
-          <Card tint={color} radius={28} style={{ padding: 22, flex: 1 }}>
+          <Card tint={color} radius={28} style={{ padding: 22, flexGrow: 1 }}>
             <View style={[s.between, !wide && { flexWrap: 'wrap' }]}>
               <View style={{ flex: 1, minWidth: wide ? 0 : 140 }}>
                 <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '700', color: light }}>{card.name}</Text>
                 <Text style={{ fontSize: 12, color: P.muted }}>fecha dia {card.closingDay || 25} · vence dia {card.dueDay || 5}</Text>
               </View>
-              {pill && <View style={{ backgroundColor: pill.b, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 }}><Text style={{ color: pill.c, fontWeight: '700', fontSize: 13 }}>{pill.t}</Text></View>}
-              <View style={{ flexDirection: 'row', gap: 12, marginLeft: 14 }}>
-                <TouchableOpacity onPress={() => onEdit(card)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Editar ${card.name}`}><Ionicons name="pencil-outline" size={17} color={P.muted} /></TouchableOpacity>
-                <TouchableOpacity onPress={() => onDelete(card)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Excluir ${card.name}`}><Ionicons name="trash-outline" size={17} color={P.down} /></TouchableOpacity>
+              {pill && <View style={{ backgroundColor: pill.b, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, marginRight: wide ? 0 : 'auto' as any }}><Text style={{ color: pill.c, fontWeight: '700', fontSize: 13 }}>{pill.t}</Text></View>}
+              <View style={{ flexDirection: 'row', gap: 14, marginLeft: wide ? 14 : 0 }}>
+                <TouchableOpacity onPress={() => onEdit(card)} hitSlop={12} accessibilityRole="button" accessibilityLabel={`Editar ${card.name}`}><Ionicons name="pencil-outline" size={17} color={P.muted} /></TouchableOpacity>
+                <TouchableOpacity onPress={() => onDelete(card)} hitSlop={12} accessibilityRole="button" accessibilityLabel={`Excluir ${card.name}`}><Ionicons name="trash-outline" size={17} color={P.down} /></TouchableOpacity>
               </View>
             </View>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 18 }}>
-              <View style={{ flexShrink: 1 }}><Text style={{ fontSize: 12, color: P.muted }}>fatura aberta</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: wide ? 36 : 30, fontWeight: '800', color: P.text, letterSpacing: -1 }}>{money(invoice)}</Text></View>
-              <View style={{ marginLeft: 'auto' as any, alignItems: 'flex-end' }}><Text style={{ fontSize: 12, color: P.muted }}>com parcelas</Text><Text style={{ fontWeight: '700', color: P.text }}>{money(debt)}</Text></View>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 18, flexWrap: wide ? 'nowrap' : 'wrap', columnGap: 12, rowGap: 8 }}>
+              <View style={{ flexShrink: 1, minWidth: 0, maxWidth: '100%' }}><Text style={{ fontSize: 12, color: P.muted }}>fatura aberta</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: wide ? 36 : 30, fontWeight: '800', color: P.text, letterSpacing: -1 }}>{money(invoice)}</Text></View>
+              <View style={{ marginLeft: 'auto' as any, alignItems: 'flex-end', flexShrink: 0 }}><Text style={{ fontSize: 12, color: P.muted }}>com parcelas</Text><Text numberOfLines={1} style={{ fontWeight: '700', color: P.text }}>{money(debt)}</Text></View>
             </View>
             {limit > 0 ? <>
               <View style={{ marginTop: 16 }}><Bar value={debt / limit} color={mix(color, '#FFFFFF', 0.3)} /></View>
-              <View style={[s.between, { marginTop: 6 }]}><Text style={{ fontSize: 12, color: P.muted }}>{money(debt)} de {money(limit)}</Text><Text style={{ fontSize: 12, color: P.muted }}>limite livre {money(Math.max(0, limit - debt))}</Text></View>
+              <View style={[s.between, { marginTop: 6 }, !wide && { flexWrap: 'wrap' }]}><Text style={{ fontSize: 12, color: P.muted, flexShrink: 1 }}>{money(debt)} de {money(limit)}</Text><Text style={{ fontSize: 12, color: P.muted, flexShrink: 1 }}>limite livre {money(Math.max(0, limit - debt))}</Text></View>
             </> : <Text style={{ fontSize: 12, color: P.muted, marginTop: 16 }}>limite não definido</Text>}
           </Card>
         </View>
@@ -238,7 +238,7 @@ const s = StyleSheet.create({
   hero: { borderWidth: 1, borderRadius: 28, padding: 28, overflow: 'hidden', minWidth: 0 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   addBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 20, paddingVertical: 11 },
-  mini: { flex: 1, backgroundColor: P.bg, borderWidth: 1, borderColor: P.line, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 14 },
+  mini: { flexGrow: 1, flexShrink: 1, flexBasis: 130, minWidth: 0, backgroundColor: P.bg, borderWidth: 1, borderColor: P.line, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 14 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   dashed: { borderWidth: 1, borderStyle: 'dashed', borderColor: P.line, borderRadius: 24, alignItems: 'center', justifyContent: 'center', minHeight: 190, gap: 4 },
 })

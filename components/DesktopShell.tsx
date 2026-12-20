@@ -79,6 +79,7 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
   const { width, fontScale } = useWindowDimensions()
   const compact = width / fontScale < COMPACT_WIDTH
   const [expanded, setExpanded] = useState(false)
+  const [tabBarHeight, setTabBarHeight] = useState(62)
   const progress = useRef(new Animated.Value(0)).current
   const firstRun = useRef(true)
   useEffect(() => {
@@ -111,7 +112,7 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
       <View style={[styles.compactRoot, { backgroundColor: colors.background }]}>
         <View style={styles.page}>{children}</View>
         <TouchableOpacity
-          style={[styles.fab, { backgroundColor: P.brand, shadowColor: P.brand }]}
+          style={[styles.fab, { backgroundColor: P.brand, shadowColor: P.brand, bottom: tabBarHeight + 16 }]}
           onPress={onAddClick}
           accessibilityRole="button"
           accessibilityLabel="Novo lançamento"
@@ -119,7 +120,7 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
         >
           <Ionicons name="add" size={28} color="#FFF" />
         </TouchableOpacity>
-        <View style={styles.tabBar} accessibilityRole="tablist">
+        <View style={styles.tabBar} accessibilityRole="tablist" onLayout={e => setTabBarHeight(Math.round(e.nativeEvent.layout.height))}>
           <View style={styles.tabBarContent}>
             {SIDEBAR_ITEMS.filter(item => COMPACT_TABS.includes(item.id)).map(item => {
               const active = selected === item.id
@@ -136,7 +137,7 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
                   <View style={[styles.tabIcon, active && activeBox]}>
                     <Ionicons name={item.icon as any} size={21} color={active ? P.accent : '#A1A1AA'} />
                   </View>
-                  <Text style={[styles.tabLabel, { color: active ? P.accent : '#A1A1AA', fontWeight: active ? '700' : '500' }]}>{item.label}</Text>
+                  <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={[styles.tabLabel, { color: active ? P.accent : '#A1A1AA', fontWeight: active ? '700' : '500' }]}>{item.label}</Text>
                 </TouchableOpacity>
               )
             })}
@@ -214,7 +215,7 @@ const styles = StyleSheet.create({
   fab: { position: 'absolute', right: 16, bottom: 86, width: 56, height: 56, borderRadius: 20, alignItems: 'center', justifyContent: 'center', elevation: 8, shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
   tabBar: { backgroundColor: '#0A0A0B', borderTopWidth: 1, borderTopColor: '#1F1F23' },
   tabBarContent: { flexDirection: 'row' },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 60, paddingTop: 6, paddingBottom: 4, paddingHorizontal: 2, gap: 2 },
+  tab: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', minHeight: 60, paddingTop: 6, paddingBottom: 4, paddingHorizontal: 2, gap: 2 },
   tabIcon: { width: 44, height: 30, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   tabLabel: { fontSize: 11 },
   brandName: { fontSize: 18, fontWeight: '700' },

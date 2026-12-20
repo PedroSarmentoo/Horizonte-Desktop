@@ -1,6 +1,6 @@
 // components/screens/SaldosBento.tsx — tela Saldos no PC, igual ao protótipo A (Bento escuro) aprovado em 20/12/2026.
 import React, { useEffect, useMemo, useState } from 'react'
-import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native'
+import { View, Text, TouchableOpacity, StyleSheet, Platform, useWindowDimensions } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useStoreContext } from '@/context/StoreContext'
 import { formatCurrency, getInvoiceForTx } from '@/lib/utils'
@@ -152,26 +152,26 @@ function Hero({ index, month, summary, totalExpenses }: { index: FinancialIndex;
   return <View testID="saldos-summary" style={[s.hero, { borderColor: P.heroLine }, span(5, 2), !wide && { padding: 20, borderRadius: 24 }]}>
     <GradientBg from={P.heroA} to={P.card} stop={0.55} radius={28} />
     <Text style={{ fontSize: 14, color: P.accentSoft, fontWeight: '600' }}>Saldo realizado hoje</Text>
-    <Text accessibilityLabel={money(index.totalBalance)} style={{ marginTop: 4, color: neg ? P.downSoft : P.text }}>
+    <Text accessibilityLabel={money(index.totalBalance)} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5} style={{ marginTop: 4, color: neg ? P.downSoft : P.text }}>
       <Text style={{ fontSize: wide ? 26 : 18, fontWeight: '600', color: P.text2 }}>R$ </Text>
       <Text style={{ fontSize: wide ? 68 : 42, fontWeight: '800', letterSpacing: wide ? -2 : -1 }}>{int.replace('R$', '').trim()}</Text>
       <Text style={{ fontSize: wide ? 30 : 20, fontWeight: '700', color: P.text2 }}>{cents}</Text>
     </Text>
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 10, flexWrap: 'wrap' }}>
-      <View style={{ backgroundColor: net >= 0 ? P.upBg : P.downBg, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 }}><Text style={{ fontSize: 13, fontWeight: '700', color: net >= 0 ? P.upSoft : P.downSoft }}>{net >= 0 ? '▲' : '▼'} {money(Math.abs(net))} no mês</Text></View>
-      <Text style={{ fontSize: 13, color: P.muted }}>{month >= current ? `projetado para ${days}/${month.slice(5, 7)}: ${money(projected)}` : `saldo no fim do mês: ${money(projected)}`}</Text>
+      <View style={{ backgroundColor: net >= 0 ? P.upBg : P.downBg, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, flexShrink: 1 }}><Text style={{ fontSize: 13, fontWeight: '700', color: net >= 0 ? P.upSoft : P.downSoft }}>{net >= 0 ? '▲' : '▼'} {money(Math.abs(net))} no mês</Text></View>
+      <Text style={{ fontSize: 13, color: P.muted, flexShrink: 1 }}>{month >= current ? `projetado para ${days}/${month.slice(5, 7)}: ${money(projected)}` : `saldo no fim do mês: ${money(projected)}`}</Text>
     </View>
     <View style={{ marginTop: 18 }}>
       <AreaLine points={points} solidUntil={solidUntil} color={P.accent} projColor={P.accentSoft} height={wide ? 150 : 120} marks={marks} todayLabel={month === current ? 'hoje' : undefined} />
     </View>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 2, gap: 8 }}>
-      <Text style={s.axis}>1 {mon}</Text>
+      <Text numberOfLines={1} style={s.axis}>1 {mon}</Text>
       {wide ? <Text style={[s.axis, { flexShrink: 1, textAlign: 'center' }]} numberOfLines={1}>{legend.map((l, i) => <Text key={i}>{i ? '  ·  ' : ''}<Text style={{ color: l.color }}>●</Text> {l.text}</Text>)}</Text> : null}
-      <Text style={s.axis}>{days} {mon}</Text>
+      <Text numberOfLines={1} style={s.axis}>{days} {mon}</Text>
     </View>
     <View style={{ flexDirection: 'row', gap: 12, marginTop: 'auto' as any, paddingTop: wide ? 20 : 16 }}>
-      <View style={s.mini}><Text style={{ fontSize: 12, color: P.muted }}>Receitas</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: wide ? 19 : 16, fontWeight: '700', color: P.upSoft, marginTop: 2 }}>{money(summary.income)}</Text></View>
-      <View style={s.mini}><Text style={{ fontSize: 12, color: P.muted }}>Despesas</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: wide ? 19 : 16, fontWeight: '700', color: P.downSoft, marginTop: 2 }}>{money(totalExpenses)}</Text></View>
+      <View style={[s.mini, !wide && { paddingHorizontal: 12, paddingVertical: 12 }]}><Text numberOfLines={1} style={{ fontSize: 12, color: P.muted }}>Receitas</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: wide ? 19 : 16, fontWeight: '700', color: P.upSoft, marginTop: 2 }}>{money(summary.income)}</Text></View>
+      <View style={[s.mini, !wide && { paddingHorizontal: 12, paddingVertical: 12 }]}><Text numberOfLines={1} style={{ fontSize: 12, color: P.muted }}>Despesas</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: wide ? 19 : 16, fontWeight: '700', color: P.downSoft, marginTop: 2 }}>{money(totalExpenses)}</Text></View>
     </View>
   </View>
 }
@@ -219,19 +219,19 @@ function Insights({ index, month, summary, totalExpenses, accounts, onNavigate }
     <Card radius={28} style={[{ padding: 22, alignItems: 'center', gap: 10 }, span(3, undefined, 12)]}>
       <Text style={{ alignSelf: 'flex-start', fontSize: 14, fontWeight: '600', color: P.text2 }}>Renda usada</Text>
       <Ring value={used} size={150} stroke={13} color={used > 1 ? P.down : P.accent} label={`${Math.round(used * 100)}%`} sub={totalIncome > 0 ? 'da renda' : 'sem receitas'} labelScale={0.173} />
-      <Text style={{ fontSize: 13, color: P.muted, textAlign: 'center' }}>{left >= 0 ? 'Sobram ' : 'Faltam '}<Text style={{ color: P.text, fontWeight: '700' }}>{money(Math.abs(left))}</Text> até o fim do mês</Text>
+      <Text style={{ fontSize: 13, color: P.muted, textAlign: 'center', alignSelf: 'stretch' }}>{left >= 0 ? 'Sobram ' : 'Faltam '}<Text style={{ color: P.text, fontWeight: '700' }}>{money(Math.abs(left))}</Text> até o fim do mês</Text>
     </Card>
     <Card radius={28} style={[{ padding: 22, gap: 12 }, span(4)]}>
       <Text style={{ fontSize: 14, fontWeight: '600', color: P.text2 }}>Para onde foi</Text>
       {categories.top.length === 0 ? <Text style={{ fontSize: 13, color: P.muted }}>Sem despesas neste mês.</Text> :
         <View style={{ gap: 11 }}>{categories.top.map(([label, value], i) => <View key={label}>
-          <View style={s.between}><Text style={{ fontSize: 13, color: P.text }}>{label}</Text><Text style={{ fontSize: 13, color: P.text2 }}>{money(value)}</Text></View>
+          <View style={[s.between, { gap: 8 }]}><Text numberOfLines={1} style={{ fontSize: 13, color: P.text, flex: 1, minWidth: 0 }}>{label}</Text><Text numberOfLines={1} style={{ fontSize: 13, color: P.text2, flexShrink: 0 }}>{money(value)}</Text></View>
           <View style={{ marginTop: 5 }}><Bar value={value / categories.total} color={P.cat[i % P.cat.length]} /></View>
         </View>)}</View>}
     </Card>
     <Card radius={28} style={[{ paddingVertical: 22, paddingHorizontal: wide ? 24 : 20, gap: 14 }, span(7)]}>
-      <View style={s.between}>
-        <Text style={{ fontSize: 14, fontWeight: '600', color: P.text2 }}>Próximos 14 dias</Text>
+      <View style={[s.between, { gap: 8 }]}>
+        <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '600', color: P.text2, flexShrink: 1 }}>Próximos 14 dias</Text>
         <TouchableOpacity accessibilityRole="link" accessibilityLabel="Ver tudo em Horizonte" onPress={() => onNavigate?.('horizonte')}><Text style={[s.link, { color: P.accent }]}>ver tudo</Text></TouchableOpacity>
       </View>
       {upcoming.length === 0 ? <Text style={{ fontSize: 13, color: P.muted }}>Nada previsto para os próximos 14 dias.</Text> :
@@ -239,7 +239,7 @@ function Insights({ index, month, summary, totalExpenses, accounts, onNavigate }
           const n = daysBetween(index.todayKey, item.date)
           return <View key={item.id} style={[s.upItem, item.hot && { borderColor: P.heroLine }]}>
             <Text style={{ fontSize: 12, color: item.hot ? P.accentSoft : P.muted }}>{dayLabel(item.date)}{item.hot && n > 0 ? ` · em ${n} dia${n > 1 ? 's' : ''}` : ''}</Text>
-            <Text style={{ fontSize: 15, fontWeight: '700', color: P.text, marginTop: 6 }}>{item.title}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 15, fontWeight: '700', color: P.text, marginTop: 6 }}>{item.title}</Text>
             <Text numberOfLines={1} style={{ fontSize: 13, color: P.muted }}>{item.sub}</Text>
           </View>
         })}</View>}
@@ -249,9 +249,12 @@ function Insights({ index, month, summary, totalExpenses, accounts, onNavigate }
 
 function AccountTiles({ accounts, index, month, onNavigate, onAccount }: { accounts: Account[]; index: FinancialIndex; month: string; onNavigate?: Nav; onAccount: (a: Account) => void }) {
   const wide = useBentoWide()
+  const { width: winWidth, fontScale } = useWindowDimensions()
+  // fonte grande ou tela estreita: uma conta por linha (duas colunas ficariam com ~150dp e estourariam)
+  const oneColumn = !wide && (fontScale > 1.15 || winWidth < 340)
   return <>
-    <View style={[s.between, span(12), { marginTop: 6 }]}>
-      <Text accessibilityRole="header" style={{ fontSize: 16, fontWeight: '700', color: P.text }}>Contas e cartões</Text>
+    <View style={[s.between, span(12), { marginTop: 6, gap: 8 }]}>
+      <Text accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1, fontSize: 16, fontWeight: '700', color: P.text }}>Contas e cartões</Text>
       <TouchableOpacity accessibilityRole="link" accessibilityLabel="Gerenciar contas" onPress={() => onNavigate?.('contas')}><Text style={[s.link, { color: P.accent }]}>gerenciar</Text></TouchableOpacity>
     </View>
     {accounts.length === 0 && <TouchableOpacity accessibilityRole="button" onPress={() => onNavigate?.('contas')} style={span(12)}><Text style={{ color: P.text }}>Cadastre sua primeira conta</Text></TouchableOpacity>}
@@ -265,15 +268,15 @@ function AccountTiles({ accounts, index, month, onNavigate, onAccount }: { accou
       const balance = index.balances.get(account.id) || 0
       const open = card ? index.cardIndex.invoices.get(`${account.id}:${String(getInvoiceForTx(index.todayKey, account).value).slice(0, 4)}-${String(getInvoiceForTx(index.todayKey, account).value).slice(4)}`) : undefined
       const foot = [debt > invoice ? `de ${money(debt)} com parcelas` : '', limit > 0 ? `limite ${money(limit)}` : ''].filter(Boolean).join(' · ')
-      return <TouchableOpacity key={account.id} accessibilityRole="button" accessibilityLabel={card ? `Abrir cartão ${account.name}` : `Ver lançamentos de ${account.name}`} onPress={() => onAccount(account)} style={span(3)}>
+      return <TouchableOpacity key={account.id} accessibilityRole="button" accessibilityLabel={card ? `Abrir cartão ${account.name}` : `Ver lançamentos de ${account.name}`} onPress={() => onAccount(account)} style={oneColumn ? span(3, undefined, 12) : span(3)}>
         <Card tint={color} style={{ padding: wide ? 20 : 16, gap: 4, minHeight: wide ? 170 : 148, flex: 1 }}>
-          <Text style={{ fontSize: 13, color: light, fontWeight: '600' }}>{account.name}</Text>
+          <Text numberOfLines={1} style={{ fontSize: 13, color: light, fontWeight: '600' }}>{account.name}</Text>
           <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: wide ? 26 : 21, fontWeight: '800', color: !card && balance < 0 ? P.downSoft : P.text, marginTop: wide ? 10 : 6 }}>{money(card ? invoice : balance)}</Text>
-          <Text style={{ fontSize: 12, color: P.muted }}>{card ? `fatura aberta${open ? ` · vence ${ddmm(open.due)}` : ''}` : TYPE_LABEL[account.type] || account.type}</Text>
+          <Text numberOfLines={2} style={{ fontSize: 12, color: P.muted }}>{card ? `fatura aberta${open ? ` · vence ${ddmm(open.due)}` : ''}` : TYPE_LABEL[account.type] || account.type}</Text>
           <View style={{ marginTop: 'auto' as any }}>
             {card ? <>
               {limit > 0 && <Bar value={invoice / limit} color={mix(color, '#FFFFFF', 0.3)} height={7} />}
-              {!!foot && <Text style={{ fontSize: 11, color: P.muted, marginTop: 6 }}>{foot}</Text>}
+              {!!foot && <Text numberOfLines={2} style={{ fontSize: 11, color: P.muted, marginTop: 6 }}>{foot}</Text>}
             </> : <Spark points={accountSeries(index, account, month)} color={mix(color, '#FFFFFF', 0.25)} height={34} />}
           </View>
         </Card>
@@ -284,6 +287,7 @@ function AccountTiles({ accounts, index, month, onNavigate, onAccount }: { accou
 
 function Extras({ goals, projects, index, onNavigate, onProject, showTx }: { goals: Goal[]; projects: Project[]; index: FinancialIndex; onNavigate?: Nav; onProject: (p: Project) => void; showTx: boolean }) {
   const { accounts } = useStoreContext()
+  const wide = useBentoWide()
   const recent = useMemo(() => {
     const out: Transaction[] = []
     const months = [...index.months.keys()].sort().reverse()
@@ -309,11 +313,11 @@ function Extras({ goals, projects, index, onNavigate, onProject, showTx }: { goa
       return <TouchableOpacity key={goal.id} accessibilityRole="button" accessibilityLabel={`Gerenciar meta ${goal.name}`} onPress={() => onNavigate?.('metas', goal.id)} style={span(3, undefined, 12)}>
         <Card style={{ padding: 20, flexDirection: 'row', alignItems: 'center', gap: 16, flex: 1 }}>
           <Ring value={progress} size={84} stroke={9} color={goal.color} label={`${Math.round(progress * 100)}%`} labelScale={0.19} />
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Text numberOfLines={1} style={{ fontSize: 13, color: tint, fontWeight: '600' }}>Meta · {goal.name}</Text>
-            <Text style={{ fontSize: 18, fontWeight: '700', color: P.text, marginTop: 4 }}>{money(saved)}</Text>
-            <Text style={{ fontSize: 12, color: P.muted }}>de {money(goal.targetAmount)}</Text>
-            {goal.monthlyContribution > 0 && <Text style={{ fontSize: 12, color: tint, marginTop: 2 }}>+ {money(goal.monthlyContribution)} por mês</Text>}
+            <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 18, fontWeight: '700', color: P.text, marginTop: 4 }}>{money(saved)}</Text>
+            <Text numberOfLines={1} style={{ fontSize: 12, color: P.muted }}>de {money(goal.targetAmount)}</Text>
+            {goal.monthlyContribution > 0 && <Text numberOfLines={1} style={{ fontSize: 12, color: tint, marginTop: 2 }}>+ {money(goal.monthlyContribution)} por mês</Text>}
           </View>
         </Card>
       </TouchableOpacity>
@@ -324,12 +328,12 @@ function Extras({ goals, projects, index, onNavigate, onProject, showTx }: { goa
       return <TouchableOpacity key={project.id} accessibilityRole="button" accessibilityLabel={`Abrir projeto ${project.name}`} onPress={() => onProject(project)} style={span(3, undefined, 12)}>
         <Card style={{ padding: 20, gap: 8, justifyContent: 'center', flex: 1 }}>
           <Text numberOfLines={1} style={{ fontSize: 13, color: mix(project.color, '#FFFFFF', 0.5), fontWeight: '600' }}>Projeto · {project.name}</Text>
-          <Text style={{ fontSize: 18, fontWeight: '700', color: P.text }}>{money(stats.spent)} <Text style={{ fontSize: 13, color: P.muted, fontWeight: '500' }}>de {money(project.targetBudget)}</Text></Text>
+          <Text numberOfLines={2} style={{ fontSize: 18, fontWeight: '700', color: P.text }}>{money(stats.spent)} <Text style={{ fontSize: 13, color: P.muted, fontWeight: '500' }}>de {money(project.targetBudget)}</Text></Text>
           <Bar value={progress} color={stats.spent > project.targetBudget ? P.down : project.color} />
         </Card>
       </TouchableOpacity>
     })}
-    {showTx && <Card style={[{ paddingVertical: 20, paddingHorizontal: 22, gap: 10 }, span(6)]}>
+    {showTx && <Card style={[{ paddingVertical: 20, paddingHorizontal: wide ? 22 : 16, gap: 10 }, span(6)]}>
       <View style={s.between}>
         <Text style={{ fontSize: 13, fontWeight: '600', color: P.text2 }}>Últimos lançamentos</Text>
       </View>
@@ -342,7 +346,7 @@ function Extras({ goals, projects, index, onNavigate, onProject, showTx }: { goa
             <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '600', color: P.text }}>{tx.description}</Text>
             <Text numberOfLines={1} style={{ fontSize: 12, color: P.muted }}>{dateText(meta.day)} · {accounts.find(a => a.id === tx.accountId)?.name || ''}</Text>
           </View>
-          <Text style={{ fontWeight: '700', fontSize: 14, color: inc ? P.upSoft : P.downSoft }}>{inc ? '+' : '−'} {money(tx.amount)}</Text>
+          <Text numberOfLines={1} style={{ fontWeight: '700', fontSize: 14, color: inc ? P.upSoft : P.downSoft, flexShrink: 0, maxWidth: '45%' }}>{inc ? '+' : '−'} {money(tx.amount)}</Text>
         </View>
       })}
     </Card>}

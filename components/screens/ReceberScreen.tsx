@@ -13,6 +13,7 @@ const NONE = '';
 export function ReceberScreen() {
   const { colors } = useTheme();
   const { width: winWidth, fontScale } = useWindowDimensions();
+  const isCompact = winWidth / fontScale < 700;
   const wide = true; // Bento escuro também no celular
   const { accounts, tags, addTransaction, today } = useStoreContext();
   const [list, setList] = useState<Receivable[]>([]);
@@ -92,8 +93,15 @@ export function ReceberScreen() {
   );
   const visible = list.filter(r => showPaid || pendingOf(r) > 0);
 
+  // Original:
+  // if (wide) return (
+  //   <ScrollView contentContainerStyle={styles.content}>
+  //     <ReceberBento list={list} summary={summary} banks={banks} receiving={receiving} message={message} form={form} setForm={setForm} setReceiving={setReceiving}
+  //       onAdd={() => void add()} onConfirm={() => void confirm()} onRemove={remove} none={NONE} />
+  //   </ScrollView>
+  // );
   if (wide) return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView contentContainerStyle={[styles.content, isCompact && styles.contentCompact]} keyboardShouldPersistTaps="handled">
       <ReceberBento list={list} summary={summary} banks={banks} receiving={receiving} message={message} form={form} setForm={setForm} setReceiving={setReceiving}
         onAdd={() => void add()} onConfirm={() => void confirm()} onRemove={remove} none={NONE} />
     </ScrollView>
@@ -180,7 +188,8 @@ export function ReceberScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 32, gap: 12 }, title: { fontSize: 28, fontWeight: '800' }, note: { fontSize: 13, lineHeight: 19 },
+  // Original: content: { padding: 16, paddingBottom: 32, gap: 12 }, title: { fontSize: 28, fontWeight: '800' }, note: { fontSize: 13, lineHeight: 19 },
+  content: { padding: 16, paddingBottom: 32, gap: 12 }, contentCompact: { paddingBottom: 96 }, title: { fontSize: 28, fontWeight: '800' }, note: { fontSize: 13, lineHeight: 19 },
   card: { padding: 16, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, gap: 12 }, label: { fontSize: 14, fontWeight: '700' }, row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' }, item: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12, gap: 10 },
   chip: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10, borderWidth: 1 }, input: { padding: 10, borderRadius: 10, borderWidth: 1, fontSize: 14 },

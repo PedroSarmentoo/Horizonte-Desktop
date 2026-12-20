@@ -4,7 +4,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/hooks/useTheme';
 import { useStoreContext } from '@/context/StoreContext';
 import { HomeSection } from '@/constants/types';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const SECTION_LABELS: Record<string, string> = {
   balance: 'Saldo Atual',
@@ -24,7 +23,6 @@ const SECTION_ICONS: Record<string, any> = {
 
 export function HomeLayoutScreen() {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const { homeLayout, updateHomeLayout } = useStoreContext();
   const [localLayout, setLocalLayout] = useState<HomeSection[]>([]);
   const [hasChanges, setHasChanges] = useState(false);
@@ -67,12 +65,12 @@ export function HomeLayoutScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: Math.max(insets.top, 20) }]}>
+      <View style={[styles.header, { paddingTop: 16 }]}>
         <Text style={[styles.title, { color: colors.foreground }]}>Personalizar Tela Inicial</Text>
       </View>
 
       <ScrollView 
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 80 }]}
+        contentContainerStyle={[styles.content, { paddingBottom: 48 }]}
         showsVerticalScrollIndicator={false}
       >
         <Text style={[styles.description, { color: colors.mutedForeground }]}>
@@ -146,6 +144,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: '700',
+    flexShrink: 1,
   },
   content: {
     padding: 20,
@@ -196,10 +195,13 @@ const styles = StyleSheet.create({
   arrows: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 0,
   },
   arrowBtn: {
-    padding: 4,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: 'rgba(150, 150, 150, 0.1)',
     borderRadius: 8,
   },

@@ -127,10 +127,11 @@ export function MetasScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: Math.max(insets.top, 20) }]}>
-        <View>
-          <Text style={[styles.title, { color: colors.foreground }]}>Metas</Text>
-          <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>Objetivos e prazos</Text>
+      {/* Original: paddingTop: Math.max(insets.top, 20) e <View> sem flex/minWidth */}
+      <View style={[styles.header, { paddingTop: Math.max(insets.top + 8, 20), paddingHorizontal: wide ? 20 : 16 }]}>
+        <View style={{ flex: 1, minWidth: 0, flexShrink: 1 }}>
+          <Text style={[styles.title, { color: colors.foreground }]} numberOfLines={1}>Metas</Text>
+          <Text style={[styles.subtitle, { color: colors.mutedForeground }]} numberOfLines={2}>Objetivos e prazos</Text>
         </View>
         <TouchableOpacity
           style={[styles.addBtn, { backgroundColor: colors.primary }]}
@@ -138,12 +139,13 @@ export function MetasScreen() {
           accessibilityRole="button"
           accessibilityLabel="Criar nova meta"
         >
-          <Text style={styles.addBtnText}>Nova meta</Text>
+          <Text style={styles.addBtnText} numberOfLines={1}>Nova meta</Text>
         </TouchableOpacity>
       </View>
 
       <ScrollView 
-        contentContainerStyle={[styles.content, wide && !bento && styles.wideContent, { paddingBottom: insets.bottom + 80 }]}
+        /* Original: contentContainerStyle={[styles.content, wide && !bento && styles.wideContent, { paddingBottom: insets.bottom + 80 }]} */
+        contentContainerStyle={[styles.content, !wide && { paddingHorizontal: 16 }, wide && !bento && styles.wideContent, { paddingBottom: insets.bottom + 80 }]}
         showsVerticalScrollIndicator={false}
       >
         {goals.length === 0 ? (
@@ -179,17 +181,19 @@ export function MetasScreen() {
                 style={[styles.goalCard, wide && styles.wideItem, { backgroundColor: colors.card, borderColor: colors.border }]}
               >
                 <View style={styles.goalHeader}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  {/* Original: <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}> */}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
                     <View style={[styles.goalIcon, { backgroundColor: goal.color + '20' }]}>
                       <Ionicons name="flag" size={16} color={goal.color} />
                     </View>
                     <Text style={[styles.goalName, { color: colors.foreground }]} numberOfLines={1}>{goal.name}</Text>
                   </View>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-                    <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Editar meta ${goal.name}`} onPress={() => handleEditGoal(goal)} hitSlop={10}>
+                  {/* Original: gap: 16 com hitSlop={10} (40dp e áreas sobrepostas) */}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Editar meta ${goal.name}`} onPress={() => handleEditGoal(goal)} hitSlop={4} style={styles.iconActionBtn}>
                       <Ionicons name="pencil-outline" size={20} color={colors.primary} />
                     </TouchableOpacity>
-                    <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Excluir meta ${goal.name}`} onPress={() => handleDeleteGoal(goal.id)} hitSlop={10}>
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Excluir meta ${goal.name}`} onPress={() => handleDeleteGoal(goal.id)} hitSlop={4} style={styles.iconActionBtn}>
                       <Ionicons name="trash-outline" size={20} color={colors.destructive} />
                     </TouchableOpacity>
                   </View>
@@ -200,7 +204,7 @@ export function MetasScreen() {
                     <View style={{ height: 8, borderRadius: 4, width: `${percent * 100}%`, backgroundColor: goal.color }} />
                   </View>
                   <View style={styles.trackLabels}>
-                    <Text style={[styles.valueLabel, { color: colors.mutedForeground, marginBottom: 0 }]}>Guardado: {formatCurrency(savedAmount)}</Text>
+                    <Text style={[styles.valueLabel, { color: colors.mutedForeground, marginBottom: 0, flexShrink: 1 }]}>Guardado: {formatCurrency(savedAmount)}</Text>
                     <Text style={[styles.valueLabel, { color: colors.mutedForeground, marginBottom: 0 }]}>{Math.round(percent * 100)}%</Text>
                   </View>
                 </View>
@@ -208,13 +212,13 @@ export function MetasScreen() {
                 <View style={styles.goalValues}>
                   <View style={styles.valueItem}>
                     <Text style={[styles.valueLabel, { color: colors.mutedForeground }]}>Alvo</Text>
-                    <Text style={[styles.valueText, { color: colors.foreground }]}>
+                    <Text style={[styles.valueText, { color: colors.foreground }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.4}>
                       {formatCurrency(goal.targetAmount)}
                     </Text>
                   </View>
                   <View style={styles.valueItem}>
                     <Text style={[styles.valueLabel, { color: colors.mutedForeground }]}>Aporte Mensal</Text>
-                    <Text style={[styles.valueText, { color: colors.success }]}>
+                    <Text style={[styles.valueText, { color: colors.success }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.4}>
                       {formatCurrency(goal.monthlyContribution)}
                     </Text>
                   </View>
@@ -238,9 +242,10 @@ export function MetasScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.modalOverlay}
         >
-          <View style={[styles.modalContent, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={[styles.modalHeader, { borderBottomColor: colors.border, paddingTop: Math.max(insets.top, 16) }]}>
-              <Text style={[styles.modalTitle, { color: colors.foreground }]}>
+          {/* Original: modalContent sem marginTop: insets.top e modalHeader com paddingTop: Math.max(insets.top, 16) */}
+          <View style={[styles.modalContent, { backgroundColor: colors.card, borderColor: colors.border, marginTop: insets.top }]}>
+            <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+              <Text style={[styles.modalTitle, { color: colors.foreground }]} numberOfLines={1}>
                 {editingGoalId ? 'Editar Meta' : 'Nova Meta'}
               </Text>
               <TouchableOpacity accessibilityRole="button" accessibilityLabel="Fechar formulário" onPress={() => setModalVisible(false)} style={styles.closeBtn}>
@@ -314,7 +319,8 @@ export function MetasScreen() {
               </View>
             </ScrollView>
 
-            <View style={[styles.modalFooter, { borderTopColor: colors.border }]}>
+            {/* Original: paddingBottom fixo no StyleSheet sem insets.bottom no Android */}
+            <View style={[styles.modalFooter, { borderTopColor: colors.border, paddingBottom: Math.max(insets.bottom, 16) + 12 }]}>
               <TouchableOpacity
                 style={[styles.saveBtn, { backgroundColor: colors.primary }]}
                 onPress={handleAddGoal}
@@ -340,6 +346,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
+    flexWrap: 'wrap',
     paddingHorizontal: 20,
     paddingBottom: 16,
   },
@@ -348,7 +356,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   subtitle: { fontSize: 15, marginTop: 4 },
-  addBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
+  // Original: addBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
+  addBtn: { paddingHorizontal: 16, paddingVertical: 10, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 8, flexShrink: 0 },
   addBtnText: { color: '#FFF', fontWeight: '600', fontSize: 14 },
   content: {
     padding: 20,
@@ -398,15 +407,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
+    gap: 12,
   },
   valueItem: {
     flex: 1,
+    minWidth: 0,
+  },
+  iconActionBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   wideContent: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' },
   wideItem: { width: '48.5%', flexGrow: 1 },
   track: { height: 8, borderRadius: 4, overflow: 'hidden' },
-  trackLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
-  emptyBtn: { marginTop: 8, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1 },
+  // Original: trackLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
+  trackLabels: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginTop: 6 },
+  // Original: emptyBtn: { marginTop: 8, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1 },
+  emptyBtn: { marginTop: 8, paddingHorizontal: 20, paddingVertical: 10, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 20, borderWidth: 1 },
   valueLabel: {
     fontSize: 12,
     marginBottom: 4,
@@ -426,6 +445,7 @@ const styles = StyleSheet.create({
   progressText: {
     fontSize: 14,
     fontWeight: '600',
+    flexShrink: 1,
   },
   modalOverlay: {
     flex: 1,
@@ -441,15 +461,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
     padding: 20,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   modalTitle: {
     fontSize: 20,
     fontWeight: '600',
+    flex: 1,
+    minWidth: 0,
   },
+  // Original: closeBtn: { padding: 4 },
   closeBtn: {
-    padding: 4,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modalBody: { padding: 20 },
   inputLabel: {
@@ -470,10 +497,11 @@ const styles = StyleSheet.create({
     gap: 12,
     marginBottom: 32,
   },
+  // Original: colorOption: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   colorOption: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -483,11 +511,13 @@ const styles = StyleSheet.create({
   },
   modalFooter: {
     padding: 20,
-    paddingBottom: Platform.OS === 'ios' ? 40 : 20,
+    // Original: paddingBottom: Platform.OS === 'ios' ? 40 : 20,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   saveBtn: {
     padding: 16,
+    minHeight: 48,
+    justifyContent: 'center',
     borderRadius: 12,
     alignItems: 'center',
   },
