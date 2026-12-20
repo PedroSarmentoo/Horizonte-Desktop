@@ -133,42 +133,42 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <View style={[styles.sidebar, { backgroundColor: colors.card, borderRightColor: colors.border }]} accessibilityRole="tablist">
-        <View style={styles.brand}>
-          <View style={[styles.logo, { backgroundColor: colors.primary }]}><Text style={styles.logoText}>H</Text></View>
-          <Text style={[styles.brandName, { color: colors.foreground }]}>Horizonte</Text>
-        </View>
+      <View style={styles.sidebar} accessibilityRole="tablist">
+        <View style={[styles.logo, { backgroundColor: '#FF6D00' }]}><Text style={styles.logoText}>H</Text></View>
         <TouchableOpacity
-          style={[styles.addButton, { backgroundColor: colors.primary }]}
+          style={styles.addButton}
           onPress={onAddClick}
           accessibilityRole="button"
           accessibilityLabel="Novo lançamento"
+          accessibilityHint="Atalho: N"
           activeOpacity={0.85}
         >
-          <Ionicons name="add" size={20} color="#FFF" />
-          <Text style={styles.addText}>Novo lançamento</Text>
-          <Text style={styles.addHint}>N</Text>
+          <Ionicons name="add" size={22} color="#FF8A3D" />
         </TouchableOpacity>
-        <ScrollView style={styles.items}>
-          {SIDEBAR_ITEMS.map(item => {
+        <ScrollView style={styles.items} contentContainerStyle={{ alignItems: 'center', gap: 10 }} showsVerticalScrollIndicator={false}>
+          {SIDEBAR_ITEMS.filter(item => item.id !== 'menu').map(item => {
             const active = selected === item.id
             return (
               <TouchableOpacity
                 key={item.id}
-                style={[styles.item, active && { backgroundColor: colors.primary + '22' }]}
+                style={[styles.item, active && styles.itemActive]}
                 onPress={() => onTabChange(item.id)}
                 accessibilityRole="tab"
                 accessibilityLabel={item.label}
                 accessibilityState={{ selected: active }}
                 activeOpacity={0.7}
+                {...(Platform.OS === 'web' ? ({ title: item.label } as any) : {})}
               >
-                <Ionicons name={item.icon as any} size={20} color={active ? colors.primary : colors.mutedForeground} />
-                <Text style={[styles.itemLabel, { color: active ? colors.primary : colors.foreground, fontWeight: active ? '700' : '500' }]}>{item.label}</Text>
+                <Ionicons name={item.icon as any} size={22} color={active ? '#FF8A3D' : '#A1A1AA'} />
               </TouchableOpacity>
             )
           })}
         </ScrollView>
         {Platform.OS === 'web' && <SyncButton />}
+        {(() => { const item = SIDEBAR_ITEMS.find(i => i.id === 'menu')!; const active = selected === 'menu'; return (
+          <TouchableOpacity key={item.id} style={[styles.item, { marginTop: 10 }, active && styles.itemActive]} onPress={() => onTabChange(item.id)} accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected: active }} activeOpacity={0.7} {...(Platform.OS === 'web' ? ({ title: item.label } as any) : {})}>
+            <Ionicons name={item.icon as any} size={22} color={active ? '#FF8A3D' : '#A1A1AA'} />
+          </TouchableOpacity>) })()}
       </View>
       <View style={styles.main}>
         <View nativeID="shell-page" style={styles.page}>{children}</View>
@@ -178,6 +178,13 @@ export function DesktopShell({ activeTab, onTabChange, onAddClick, children }: P
 }
 
 const styles = StyleSheet.create({
+  sidebar: { width: 84, backgroundColor: '#0A0A0B', borderRightWidth: 1, borderRightColor: '#1F1F23', paddingVertical: 24, alignItems: 'center' },
+  logo: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  logoText: { color: '#FFF', fontWeight: '800', fontSize: 20 },
+  addButton: { width: 48, height: 48, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: '#3A3A40', alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  items: { flex: 1, alignSelf: 'stretch' },
+  item: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  itemActive: { backgroundColor: '#2A1A0C', borderWidth: 1, borderColor: '#5A3410' },
   root: { flex: 1, flexDirection: 'row' },
   compactRoot: { flex: 1 },
   fab: { position: 'absolute', right: 16, bottom: 78, width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', elevation: 6, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 3 } },
@@ -185,17 +192,9 @@ const styles = StyleSheet.create({
   tabBarContent: { flexDirection: 'row' },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 56, paddingVertical: 6, paddingHorizontal: 2, gap: 2 },
   tabLabel: { fontSize: 11 },
-  sidebar: { width: 232, borderRightWidth: StyleSheet.hairlineWidth, paddingVertical: 20, paddingHorizontal: 14 },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6, marginBottom: 20 },
-  logo: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  logoText: { color: '#FFF', fontWeight: '700', fontSize: 16 },
   brandName: { fontSize: 18, fontWeight: '700' },
-  addButton: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 12, marginBottom: 16 },
   addText: { color: '#FFF', fontWeight: '700', fontSize: 14, flex: 1 },
   addHint: { color: '#FFF', opacity: 0.8, fontSize: 12, fontWeight: '700', borderWidth: 1, borderColor: '#FFFFFF88', borderRadius: 5, paddingHorizontal: 6, paddingVertical: 1 },
-  items: { flex: 1 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 10, marginBottom: 2 },
-  itemLabel: { fontSize: 14 },
   main: { flex: 1, alignItems: 'center' },
   page: { flex: 1, width: '100%' },
 })

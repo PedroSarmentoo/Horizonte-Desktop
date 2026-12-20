@@ -13,11 +13,14 @@ import { ThemeProvider, useThemeContext } from '@/context/ThemeContext'
 import { LogBox as RNLogBox, Platform, Text, View, useWindowDimensions } from 'react-native'
 import { loadServerStorage } from '@/lib/serverStorage'
 import { cloudBridge } from '@/lib/cloudBridge'
+import { installWebFont } from '@/lib/webFont'
 import { useStoreContext } from '@/context/StoreContext'
 RNLogBox.ignoreLogs([
   "It looks like you might be using shared value's .value inside reanimated inline style",
 ])
 
+
+installWebFont()
 
 function AppContent() {
   const { isDark, colors } = useThemeContext()

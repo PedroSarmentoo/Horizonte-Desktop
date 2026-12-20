@@ -58,22 +58,22 @@ export function SyncButton() {
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel="Atualizar dados"
+        accessibilityHint={text || undefined}
         accessibilityState={{ busy }}
         onPress={run}
         activeOpacity={0.7}
-        style={[styles.button, { borderColor: colors.border }]}
+        style={styles.button}
+        {...({ title: text ? `Atualizar dados — ${text}` : 'Atualizar dados' } as any)}
       >
-        <Ionicons name="sync-outline" size={18} color={colors.primary} />
-        <Text style={[styles.label, { color: colors.foreground }]}>{busy ? 'Atualizando…' : 'Atualizar dados'}</Text>
+        <Ionicons name={busy ? 'sync' : 'sync-outline'} size={22} color={failure ? colors.destructive : '#A1A1AA'} />
       </TouchableOpacity>
-      {!!text && <Text accessibilityLiveRegion="polite" style={[styles.caption, { color: failure ? colors.destructive : colors.mutedForeground }]}>{text}</Text>}
+      {!!failure && <Text accessibilityLiveRegion="polite" style={[styles.caption, { color: colors.destructive }]}>Falhou</Text>}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingTop: 12, gap: 6 },
-  button: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1 },
-  label: { fontSize: 14, fontWeight: '600' },
-  caption: { fontSize: 12, paddingHorizontal: 4 },
+  wrap: { alignItems: 'center', marginTop: 10 },
+  button: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  caption: { fontSize: 10 },
 })

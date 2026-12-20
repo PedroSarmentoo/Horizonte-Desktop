@@ -177,13 +177,10 @@ it('oferece ajustes no filtro sem misturá-los aos subtotais de receita', () => 
   expect(screen.getByText(/Ajuste de saldo/)).toBeTruthy();
 });
 
-it('no PC (largura ≥ 1100) saldo e contas ocupam a largura toda, um abaixo do outro; no celular não', () => {
+it('fora do web (jest) a largura do PC não troca o layout de celular; a grade Bento é só do web', () => {
   mockStore.homeLayout = [{ id: 'balance', visible: true }, { id: 'accounts', visible: true }, { id: 'transactions', visible: true }];
-  const narrow = render(<SaldosScreen />);
-  expect(flexBasisAbove(narrow.getByTestId('saldos-summary'))).toBeUndefined();
-  narrow.unmount();
   mockDimensions = { width: 1400, height: 900, scale: 1, fontScale: 1 };
   const wide = render(<SaldosScreen />);
-  expect(flexBasisAbove(wide.getByTestId('saldos-summary'))).toBe('100%');
-  expect(flexBasisAbove(wide.getByText('Contas e cartões — hoje'))).toBe('100%');
+  expect(wide.getByTestId('saldos-summary')).toBeTruthy();
+  expect(wide.getByText('Contas e cartões — hoje')).toBeTruthy();
 });

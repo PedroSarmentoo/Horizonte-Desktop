@@ -72,13 +72,17 @@ function flexBasisAbove(node: any): unknown {
   return undefined;
 }
 
-it('no PC (largura ≥ 1100) as seções ficam em 2 colunas; no celular não', () => {
+it('no PC (largura ≥ 1100) usa a grade em blocos Bento; no celular mantém a lista', () => {
   const narrow = render(<TotaisScreen />);
   expect(flexBasisAbove(narrow.getByText('Cálculos do período'))).toBeUndefined();
   narrow.unmount();
   mockDimensions = { width: 1400, height: 900, scale: 1, fontScale: 1 };
   const wide = render(<TotaisScreen />);
-  expect(flexBasisAbove(wide.getByText('Cálculos do período'))).toBe('48%');
-  expect(flexBasisAbove(wide.getByText('Gastos por categoria'))).toBe('48%');
+  expect(flexBasisAbove(wide.getByText('Cálculos do período'))).not.toBe('48%');
+  expect(wide.getByTestId('totais-hero')).toBeTruthy();
+  expect(wide.getByText('Gastos por categoria')).toBeTruthy();
+  expect(wide.getByText('Evolução: receitas x despesas')).toBeTruthy();
+  fireEvent.press(wide.getByLabelText('Exibir gastos no credito'));
+  wide.unmount();
   mockDimensions = { width: 390, height: 844, scale: 3, fontScale: 1 };
 });
