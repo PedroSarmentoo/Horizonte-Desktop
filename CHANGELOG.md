@@ -5,6 +5,9 @@ Regra: toda atualização entregue aumenta a versão em `package.json` (e `app.j
 - **Novidade** (tela, recurso, mudança visível): 1.0.0 → 1.1.0
 - **Mudança grande/incompatível**: 1.x → 2.0.0
 
+## Próxima versão (ainda não lançada)
+- PC: nova seção "Nuvem" no Menu para entrar com e-mail e senha, ver a conta e o estado da sincronização, sincronizar agora, resolver conflitos e sair da nuvem. Não precisa mais do script `scripts/nuvem.mjs` nem do Node para usar o app em outro PC.
+
 ## 1.2.0 — 17/12/2026
 - Celular: a barra de baixo agora tem só Saldos, Cartões, Totais, Horizonte e Menu (sem rolagem). A receber, Contas, Projetos e Metas ficam dentro do Menu.
 

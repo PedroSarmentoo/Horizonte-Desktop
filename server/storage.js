@@ -172,17 +172,31 @@ function createStorage(dir, { cloud } = {}) {
   /** Baixa e envia. Chamado na abertura e por /api/cloud/sync. */
   function sync(policy) {
     status.enabled = Boolean(cloud && cloud.enabled());
-    if (!status.enabled) return Promise.resolve({ ...status });
+    if (!status.enabled) return Promise.resolve(cloudStatus());
     return enqueue(() => pull(policy))
       .then(() => { failedAt = 0; return pushAll(); })
       .then(succeed)
       .catch(fail)
-      .then(() => ({ ...status }));
+      .then(cloudStatus);
   }
 
-  const cloudStatus = () => { status.enabled = Boolean(cloud && cloud.enabled()); return { ...status }; };
+  const cloudStatus = () => {
+    status.enabled = Boolean(cloud && cloud.enabled());
+    status.email = status.enabled && cloud.email ? cloud.email() : null;
+    return { ...status };
+  };
 
-  return { readAll, apply, sync, cloudStatus };
+  /** Depois de sair da nuvem: esquece versões, pendências e conflitos. Os dados locais ficam. */
+  function reset() {
+    return enqueue(() => {
+      state.versions = {}; state.dirty = {}; state.conflicts = [];
+      saveState();
+      Object.assign(status, { online: null, lastSync: null, error: null });
+      failedAt = 0;
+    });
+  }
+
+  return { readAll, apply, sync, cloudStatus, reset };
 }
 
 module.exports = { createStorage };

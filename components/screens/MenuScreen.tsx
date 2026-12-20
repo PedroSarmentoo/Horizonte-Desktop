@@ -20,6 +20,7 @@ import * as DocumentPicker from 'expo-document-picker'
 import { PRIMARY_COLORS } from '@/constants/theme'
 import { TagManagementModal } from '../TagManagementModal'
 import { CloudSyncPanel } from '../CloudSyncPanel'
+import { CloudWebPanel } from '../CloudWebPanel'
 import { AdjustmentManagementModal } from '../AdjustmentManagementModal'
 import { createBackup, parseBackup } from '@/lib/backup'
 import { buildTransactionsCsv } from '@/lib/csvExport'
@@ -345,7 +346,7 @@ export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavig
         </View>
       </View>
 
-      {Platform.OS !== 'web' && <CloudSyncPanel />}
+      {Platform.OS === 'web' ? <CloudWebPanel /> : <CloudSyncPanel />}
 
       {/* Settings - Gerenciamento */}
       <View style={wide ? styles.menuCol : styles.menuColNarrow}>

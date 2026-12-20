@@ -51,6 +51,20 @@ function createServer({ dataDir, staticDir, cloud = createCloud(dataDir) }) {
         const policy = body.resolve === 'cloud' || body.resolve === 'local' ? body.resolve : undefined;
         return send(res, 200, await storage.sync(policy));
       }
+      if (url.pathname === '/api/cloud/login' && req.method === 'POST') {
+        let body = {};
+        try { body = JSON.parse((await readBody(req)) || '{}'); } catch (e) { if (e.status) throw e; return send(res, 400, { error: 'JSON inválido.' }); }
+        const email = typeof body.email === 'string' ? body.email.trim() : '';
+        if (!email || typeof body.password !== 'string' || !body.password) return send(res, 400, { error: 'Informe e-mail e senha.' });
+        try { await cloud.login({ email, password: body.password }); }
+        catch (e) { return send(res, e.kind === 'auth' ? 401 : e.kind === 'offline' ? 503 : 502, { error: String(e.message || e) }); }
+        return send(res, 200, await storage.sync());
+      }
+      if (url.pathname === '/api/cloud/logout' && req.method === 'POST') {
+        cloud.logout();
+        await storage.reset();
+        return send(res, 200, storage.cloudStatus());
+      }
       if (url.pathname === '/api/storage' && req.method === 'POST') {
         let change;
         try { change = JSON.parse(await readBody(req)); } catch (e) { if (e.status) throw e; return send(res, 400, { error: 'JSON inválido.' }); }

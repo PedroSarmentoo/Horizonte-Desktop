@@ -8,6 +8,8 @@ class CloudError extends Error {
 }
 
 const TIMEOUT_MS = 8000;
+const DEFAULT_URL = 'https://cktirncfggynkanfvlvy.supabase.co';
+const DEFAULT_ANON_KEY = 'sb_publishable_8EE_ubZG4CvdLMYMlAdy0g_jGyx19p6'; // chave pública, feita para ficar no app
 
 /**
  * Cliente mínimo do Supabase (Auth + PostgREST) para a tabela kv (ver supabase/schema.sql).
@@ -49,10 +51,10 @@ function createCloud(dataDir, fetchImpl = (...args) => fetch(...args)) {
   }
 
   /** Entra com e-mail e senha e guarda só o refresh token (a senha não é gravada). */
-  async function login({ url, anonKey, email, password }) {
+  async function login({ url = DEFAULT_URL, anonKey = DEFAULT_ANON_KEY, email, password }) {
     const cfg = { url: String(url).replace(/\/+$/, ''), anonKey };
     const res = await tokenRequest(cfg, 'password', { email, password });
-    if (!res.ok) throw new CloudError('auth', 'E-mail ou senha recusados pela nuvem.');
+    if (!res.ok) throw new CloudError(res.status >= 500 ? 'other' : 'auth', res.status >= 500 ? 'A nuvem está indisponível.' : 'E-mail ou senha recusados pela nuvem.');
     const j = await res.json();
     access = { token: j.access_token, exp: Date.now() + j.expires_in * 1000 };
     writeConfig({ ...cfg, email, refreshToken: j.refresh_token });
@@ -61,7 +63,7 @@ function createCloud(dataDir, fetchImpl = (...args) => fetch(...args)) {
   async function refresh(cfg) {
     const res = await tokenRequest(cfg, 'refresh_token', { refresh_token: cfg.refreshToken });
     if (!res.ok) {
-      throw new CloudError(res.status >= 500 ? 'other' : 'auth', 'Sessão da nuvem expirada. Rode: node scripts/nuvem.mjs login');
+      throw new CloudError(res.status >= 500 ? 'other' : 'auth', 'Sessão da nuvem expirada. Entre de novo em Menu > Nuvem.');
     }
     const j = await res.json();
     access = { token: j.access_token, exp: Date.now() + j.expires_in * 1000 };
@@ -94,7 +96,13 @@ function createCloud(dataDir, fetchImpl = (...args) => fetch(...args)) {
 
   return {
     enabled: () => readConfig() !== null,
+    email: () => (readConfig() || {}).email || null,
     login,
+    /** Esquece a sessão (apaga cloud.json). Os dados locais ficam. */
+    logout() {
+      access = null;
+      try { fs.unlinkSync(cfgFile); } catch { /* já não existia */ }
+    },
     /** Todas as chaves da nuvem: [{ key, value, version }] (versão como número). */
     async fetchAll() {
       const rows = await (await api('kv?select=key,value,version&order=key')).json();
@@ -111,4 +119,4 @@ function createCloud(dataDir, fetchImpl = (...args) => fetch(...args)) {
   };
 }
 
-module.exports = { createCloud, CloudError };
+module.exports = { createCloud, CloudError, DEFAULT_URL, DEFAULT_ANON_KEY };
