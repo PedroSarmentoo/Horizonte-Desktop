@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/useTheme';
 import { useStoreContext } from '@/context/StoreContext';
+import { ProjetosBento } from './ProjetosBento';
 
 const PROJECT_COLORS = [
   '#FF3B30', '#FF9500', '#FFCC00', '#4CD964', '#5AC8FA', '#007AFF', '#5856D6', '#FF2D55'
@@ -27,6 +28,7 @@ export function ProjetosScreen() {
   const insets = useSafeAreaInsets();
   const { width: windowWidth, fontScale } = useWindowDimensions();
   const wide = windowWidth / fontScale >= 1100; // PC: cartões em 2 colunas
+  const bento = Platform.OS === 'web' && wide; // PC: grade em blocos (protótipo Bento)
   const { transactions, projects, getProjectStats, addProject, updateProject, deleteProject } = useStoreContext();
 
   const [modalVisible, setModalVisible] = useState(false);
@@ -179,6 +181,8 @@ export function ProjetosScreen() {
               <Text style={{ color: colors.primary, fontWeight: '600' }}>Criar Projeto</Text>
             </TouchableOpacity>
           </View>
+        ) : bento ? (
+          <ProjetosBento projects={projectStats} transactions={transactions} onEdit={handleEditProject} onDelete={handleDeleteProject} />
         ) : (
           projectStats.map((project) => {
             const isInactive = project.active === false;

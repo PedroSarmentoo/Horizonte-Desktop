@@ -22,6 +22,8 @@ import { formatCurrency } from '@/lib/utils';
 import { Account } from '@/constants/types';
 import { AccountItem } from '../AccountItem';
 import { parseAccountAmount, parseCardDay } from '@/lib/accountInput';
+import { BENTO_WIDE } from '../bento';
+import { ContasBento } from './ContasBento';
 
 const ACCOUNT_COLORS = [
   '#FF6D00', // Laranja Escuro
@@ -69,10 +71,11 @@ const ACCOUNT_TYPES: { value: Account['type']; label: string }[] = [
 
 export function ContasScreen() {
   const { colors } = useTheme();
-  const { accounts, totalBalance, addAccount, updateAccount, deleteAccount, setPrimaryAccount } = useStoreContext();
+  const { accounts, totalBalance, financialIndex, addAccount, updateAccount, deleteAccount, setPrimaryAccount } = useStoreContext();
   const insets = useSafeAreaInsets();
   const { width: winWidth, fontScale } = useWindowDimensions();
   const wide = winWidth / fontScale >= 1100; // PC: contas em grade de 3 colunas
+  const bento = Platform.OS === 'web' && winWidth / fontScale >= BENTO_WIDE && !!financialIndex;
 
   const [modalVisible, setModalVisible] = useState(false);
   const [editAccount, setEditAccount] = useState<Account | null>(null);
@@ -266,6 +269,17 @@ export function ContasScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom + 32, 48) }]}
         showsVerticalScrollIndicator={false}
       >
+        {bento ? (
+          <ContasBento
+            index={financialIndex}
+            accounts={accounts}
+            primaryId={accounts.find(account => account.type !== 'cartao_credito')?.id}
+            onAdd={openAdd}
+            onEdit={openEdit}
+            onDelete={handleDelete}
+            onSetPrimary={handleSetPrimary}
+          />
+        ) : (<>
         {/* Total */}
         <View style={[styles.totalCard, { backgroundColor: colors.primary }]}>
           <Text style={styles.totalLabel}>Patrimônio Total</Text>
@@ -318,6 +332,7 @@ export function ContasScreen() {
             );
           })}
         </View>
+        </>)}
       </ScrollView>
 
       {/* Add/Edit Modal */}

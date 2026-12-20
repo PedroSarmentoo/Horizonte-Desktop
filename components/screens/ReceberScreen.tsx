@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, TextInput, Platform, useWindowDimensions } from 'react-native';
+import { BENTO_WIDE } from '../bento';
+import { ReceberBento } from './ReceberBento';
 import { useTheme } from '@/hooks/useTheme';
 import { useStoreContext } from '@/context/StoreContext';
 import { formatCurrency } from '@/lib/utils';
@@ -11,6 +13,8 @@ const NONE = '';
 
 export function ReceberScreen() {
   const { colors } = useTheme();
+  const { width: winWidth, fontScale } = useWindowDimensions();
+  const wide = Platform.OS === 'web' && winWidth / fontScale >= BENTO_WIDE;
   const { accounts, tags, addTransaction, today } = useStoreContext();
   const [list, setList] = useState<Receivable[]>([]);
   const listRef = useRef<Receivable[]>([]);
@@ -85,6 +89,13 @@ export function ReceberScreen() {
     <TextInput accessibilityLabel={label} placeholder={placeholder} placeholderTextColor={colors.mutedForeground} value={value} onChangeText={onChange} style={[styles.input, { width }, surface, text]} />
   );
   const visible = list.filter(r => showPaid || pendingOf(r) > 0);
+
+  if (wide) return (
+    <ScrollView contentContainerStyle={styles.content}>
+      <ReceberBento list={list} summary={summary} banks={banks} receiving={receiving} message={message} form={form} setForm={setForm} setReceiving={setReceiving}
+        onAdd={() => void add()} onConfirm={() => void confirm()} onRemove={remove} none={NONE} />
+    </ScrollView>
+  );
 
   return (
     <ScrollView contentContainerStyle={styles.content}>

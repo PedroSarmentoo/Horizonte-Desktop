@@ -23,7 +23,7 @@ async function call(route: string, body?: object): Promise<CloudStatus> {
   return json
 }
 
-export function CloudWebPanel() {
+export function CloudWebPanel({ embedded = false }: { embedded?: boolean } = {}) {
   const { colors } = useTheme()
   const [status, setStatus] = useState<CloudStatus | null>(null)
   const [email, setEmail] = useState('')
@@ -69,7 +69,7 @@ export function CloudWebPanel() {
   const loginDisabled = busy || !email.trim() || !password
 
   return (
-    <View style={[styles.box, { backgroundColor: colors.card, borderColor: colors.border }]}>
+    <View style={embedded ? styles.embedded : [styles.box, { backgroundColor: colors.card, borderColor: colors.border }]}>
       {connected ? (
         <>
           <Text style={[styles.title, { color: colors.foreground }]}>{status?.email || 'Conta conectada'}</Text>
@@ -103,6 +103,7 @@ export function CloudWebPanel() {
 
 const styles = StyleSheet.create({
   box: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, padding: 16, gap: 12, marginBottom: 16 },
+  embedded: { gap: 12, marginBottom: 12 },
   title: { fontSize: 16, fontWeight: '700' },
   input: { borderWidth: 1, borderRadius: 12, padding: 12, fontSize: 16 },
   button: { minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },

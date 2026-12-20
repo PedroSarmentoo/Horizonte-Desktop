@@ -25,6 +25,7 @@ import { AdjustmentManagementModal } from '../AdjustmentManagementModal'
 import { createBackup, parseBackup } from '@/lib/backup'
 import { buildTransactionsCsv } from '@/lib/csvExport'
 import { version as appVersion } from '../../package.json'
+import { MenuBento } from './MenuBento'
 
 interface MenuItemProps {
   icon: string
@@ -328,13 +329,75 @@ export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavig
     }
   }
 
+  const isBento = Platform.OS === 'web' && winWidth / fontScale >= 1100
+  const divider = { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }
+  const divided = (items: React.ReactNode[]) => items.map((item, i) => <View key={i} style={i ? divider : undefined}>{item}</View>)
+
+  const managementItems = divided([
+    ...(onNavigateToReceber ? [<MenuItem key="r" icon="people-outline" label="A receber" onPress={onNavigateToReceber} colors={colors} />] : []),
+    <MenuItem key="a" icon="wallet-outline" label="Gerenciar Contas" onPress={onNavigateToAccounts} colors={colors} />,
+    <MenuItem key="p" icon="folder-open-outline" label="Gerenciar Projetos" colors={colors} onPress={onNavigateToProjects} />,
+    <MenuItem key="m" icon="flag-outline" label="Gerenciar Metas" colors={colors} onPress={onNavigateToMetas} />,
+    <MenuItem key="c" icon="pricetags-outline" label="Gerenciar Categorias" onPress={() => setTagModalVisible(true)} colors={colors} />,
+    <MenuItem key="j" icon="construct-outline" label="Ajustes de Saldo" onPress={() => setAdjustmentModalVisible(true)} colors={colors} />,
+  ])
+  const homeItems = [
+    <MenuItem key="h" icon="options-outline" label="Personalizar Tela Inicial" onPress={onNavigateToHomeLayout} colors={colors} />,
+    <MenuItem key="t" icon="bar-chart-outline" label="Personalizar Tela de Totais" onPress={onNavigateToTotaisLayout} colors={colors} />,
+  ]
+  const themeItems = [
+    <MenuItem key="th" icon="moon-outline" label="Tema" value={themeModeLabel} onPress={() => setThemeModalVisible(true)} colors={colors} />,
+    <MenuItem key="co" icon="color-palette-outline" label="Cor principal" value={currentColorLabel} onPress={() => setColorModalVisible(true)} colors={colors} />,
+  ]
+  const backupItems = divided([
+    <MenuItem key="b" icon="download-outline" label="Criar Backup de Segurança" value={busyOperation === 'backup' ? 'Preparando...' : undefined} disabled={!!busyOperation} onPress={() => runOperation('backup', handleCreateBackup)} colors={colors} />,
+    <MenuItem key="r" icon="push-outline" label="Restaurar Backup" value={busyOperation === 'restore' ? 'Lendo...' : undefined} disabled={!!busyOperation} onPress={() => runOperation('restore', handleRestoreBackup)} colors={colors} />,
+    <MenuItem key="e" icon="document-text-outline" label="Exportar para Excel (CSV)" value={busyOperation === 'export' ? 'Exportando...' : undefined} disabled={!!busyOperation} onPress={() => runOperation('export', handleExportCSV)} colors={colors} />,
+  ])
+  const handleClearAll = () => {
+    if (Platform.OS === 'web') {
+      if (window.confirm('Atenção: Isso irá apagar todos os dados permanentemente. Tem certeza?')) {
+        void runOperation('clear', clearAllData)
+      }
+    } else {
+      Alert.alert(
+        'Atenção Crítica',
+        'Isso irá apagar todos os seus dados permanentemente e não pode ser desfeito. Faça um backup antes. Tem certeza?',
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'Apagar Tudo', style: 'destructive', onPress: () => void runOperation('clear', clearAllData) }
+        ]
+      )
+    }
+  }
+  const dangerItems = divided([
+    <MenuItem key="s" icon="sync-outline" label="Sincronizar Saldos (Correção)" value={busyOperation === 'sync' ? 'Sincronizando...' : undefined} disabled={!!busyOperation} onPress={handleSyncBalances} colors={colors} />,
+    <MenuItem key="p" icon="beaker-outline" label="Limpar Ajustes de Saldo" value={busyOperation === 'purge' ? 'Limpando...' : undefined} onPress={handlePurgeAdjustments} disabled={!!busyOperation} danger colors={colors} />,
+    <MenuItem key="x" icon="trash-outline" label="Limpar todos os dados" value={busyOperation === 'clear' ? 'Limpando...' : undefined} disabled={!!busyOperation} onPress={handleClearAll} danger colors={colors} />,
+  ])
+  const box = (items: React.ReactNode) => <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>{items}</View>
+  const cloudPanel = Platform.OS === 'web' ? <CloudWebPanel embedded={isBento} /> : <CloudSyncPanel />
+
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={[styles.content, wide && styles.contentWide]}
+      contentContainerStyle={isBento ? undefined : [styles.content, wide && styles.contentWide]}
       showsVerticalScrollIndicator={false}
     >
-      {/* Stats */}
+      {isBento ? (
+        <MenuBento
+          accounts={accounts.length}
+          transactions={transactions.length}
+          cloud={cloudPanel}
+          management={box(managementItems)}
+          home={box(divided(homeItems))}
+          backup={box(backupItems)}
+          appearance={box(divided(themeItems))}
+          danger={box(dangerItems)}
+          version={appVersion}
+        />
+      ) : (
+      <>
       <View style={[styles.statsRow, wide && { width: '100%' }]}>
         <View style={[styles.statCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.statValue, { color: colors.foreground }]}>{accounts.length}</Text>
@@ -346,193 +409,34 @@ export function MenuScreen({ onNavigateToAccounts, onNavigateToProjects, onNavig
         </View>
       </View>
 
-      {Platform.OS === 'web' ? <CloudWebPanel /> : <CloudSyncPanel />}
+      {cloudPanel}
 
-      {/* Settings - Gerenciamento */}
       <View style={wide ? styles.menuCol : styles.menuColNarrow}>
       <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>GERENCIAMENTO</Text>
-      <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        {onNavigateToReceber && (
-          <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}>
-            <MenuItem
-              icon="people-outline"
-              label="A receber"
-              onPress={onNavigateToReceber}
-              colors={colors}
-            />
-          </View>
-        )}
-        <MenuItem
-          icon="wallet-outline"
-          label="Gerenciar Contas"
-          onPress={onNavigateToAccounts}
-          colors={colors}
-        />
-        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
-          <MenuItem
-            icon="folder-open-outline"
-            label="Gerenciar Projetos"
-            colors={colors}
-            onPress={onNavigateToProjects}
-          />
-        </View>
-        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
-          <MenuItem
-            icon="flag-outline"
-            label="Gerenciar Metas"
-            colors={colors}
-            onPress={onNavigateToMetas}
-          />
-        </View>
-        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
-          <MenuItem 
-            icon="pricetags-outline" 
-            label="Gerenciar Categorias" 
-            onPress={() => setTagModalVisible(true)}
-            colors={colors} 
-          />
-        </View>
-        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
-          <MenuItem 
-            icon="construct-outline" 
-            label="Ajustes de Saldo" 
-            onPress={() => setAdjustmentModalVisible(true)}
-            colors={colors} 
-          />
-        </View>
-      </View>
+      {box(managementItems)}
       </View>
 
-      {/* Settings - Aparência */}
       <View style={wide ? styles.menuCol : styles.menuColNarrow}>
       <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>APARÊNCIA</Text>
-      <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <MenuItem 
-          icon="options-outline" 
-          label="Personalizar Tela Inicial" 
-          onPress={onNavigateToHomeLayout}
-          colors={colors} 
-        />
-        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
-          <MenuItem 
-            icon="bar-chart-outline" 
-            label="Personalizar Tela de Totais" 
-            onPress={onNavigateToTotaisLayout}
-            colors={colors} 
-          />
-        </View>
-        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
-          <MenuItem 
-            icon="moon-outline" 
-            label="Tema"
-            value={themeModeLabel} 
-            onPress={() => setThemeModalVisible(true)}
-            colors={colors} 
-          />
-        </View>
-        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
-          <MenuItem 
-            icon="color-palette-outline" 
-            label="Cor principal" 
-            value={currentColorLabel} 
-            onPress={() => setColorModalVisible(true)}
-            colors={colors} 
-          />
-        </View>
-      </View>
+      {box(divided([...homeItems, ...themeItems]))}
       </View>
 
-      {/* Dados e Backup (NOVA SESSÃO) */}
       <View style={wide ? styles.menuCol : styles.menuColNarrow}>
       <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>BACKUP E EXPORTAÇÃO</Text>
-      <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <MenuItem
-          icon="download-outline"
-          label="Criar Backup de Segurança"
-          value={busyOperation === 'backup' ? 'Preparando...' : undefined}
-          disabled={!!busyOperation}
-          onPress={() => runOperation('backup', handleCreateBackup)}
-          colors={colors}
-        />
-        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
-          <MenuItem
-            icon="push-outline"
-            label="Restaurar Backup"
-          value={busyOperation === 'restore' ? 'Lendo...' : undefined}
-          disabled={!!busyOperation}
-          onPress={() => runOperation('restore', handleRestoreBackup)}
-            colors={colors}
-          />
-        </View>
-        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
-          <MenuItem
-            icon="document-text-outline"
-            label="Exportar para Excel (CSV)"
-          value={busyOperation === 'export' ? 'Exportando...' : undefined}
-          disabled={!!busyOperation}
-          onPress={() => runOperation('export', handleExportCSV)}
-            colors={colors}
-          />
-        </View>
-      </View>
+      {box(backupItems)}
       </View>
 
-      {/* Danger zone */}
       <View style={wide ? styles.menuCol : styles.menuColNarrow}>
       <Text style={[styles.sectionTitle, { color: colors.destructive }]}>CORREÇÕES E ZONA DE RISCO</Text>
-      <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <MenuItem
-          icon="sync-outline"
-          label="Sincronizar Saldos (Correção)"
-          value={busyOperation === 'sync' ? 'Sincronizando...' : undefined}
-          disabled={!!busyOperation}
-          onPress={handleSyncBalances}
-          colors={colors}
-        />
-        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
-          <MenuItem
-            icon="beaker-outline"
-            label="Limpar Ajustes de Saldo"
-            value={busyOperation === 'purge' ? 'Limpando...' : undefined}
-            onPress={handlePurgeAdjustments}
-            disabled={!!busyOperation}
-            danger
-            colors={colors}
-          />
-        </View>
-        <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
-          <MenuItem
-            icon="trash-outline"
-            label="Limpar todos os dados"
-            value={busyOperation === 'clear' ? 'Limpando...' : undefined}
-            disabled={!!busyOperation}
-            onPress={() => {
-              if (Platform.OS === 'web') {
-                if (window.confirm('Atenção: Isso irá apagar todos os dados permanentemente. Tem certeza?')) {
-                  void runOperation('clear', clearAllData)
-                }
-              } else {
-                Alert.alert(
-                  'Atenção Crítica',
-                  'Isso irá apagar todos os seus dados permanentemente e não pode ser desfeito. Faça um backup antes. Tem certeza?',
-                  [
-                    { text: 'Cancelar', style: 'cancel' },
-                    { text: 'Apagar Tudo', style: 'destructive', onPress: () => void runOperation('clear', clearAllData) }
-                  ]
-                )
-              }
-            }}
-            danger
-            colors={colors}
-          />
-        </View>
-      </View>
+      {box(dangerItems)}
       </View>
 
       <Text style={[styles.footer, { color: colors.mutedForeground }]}>
         Horizonte · Gestão Financeira Pessoal · v{appVersion}
       </Text>
       <View style={{ height: 20 }} />
+      </>
+      )}
 
       {/* Modais de Tema e Cor */}
       <Modal visible={themeModalVisible} transparent animationType="fade" onRequestClose={() => setThemeModalVisible(false)}>

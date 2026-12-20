@@ -17,6 +17,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/useTheme';
 import { useStoreContext } from '@/context/StoreContext';
+import { MetasBento } from './MetasBento';
+import { BENTO_WIDE } from '../bento';
 
 const GOAL_COLORS = [
   '#FF3B30', '#FF9500', '#FFCC00', '#4CD964', '#5AC8FA', '#007AFF', '#5856D6', '#FF2D55', '#E91E63', '#00BCD4'
@@ -28,6 +30,7 @@ export function MetasScreen() {
   const { goals, addGoal, updateGoal, deleteGoal, getGoalSavedAmount, today } = useStoreContext();
   const { width: windowWidth, fontScale } = useWindowDimensions();
   const wide = windowWidth / fontScale >= 1100; // PC: cartões em 2 colunas
+  const bento = Platform.OS === 'web' && windowWidth / fontScale >= BENTO_WIDE;
 
   const [modalVisible, setModalVisible] = useState(false);
   const [editingGoalId, setEditingGoalId] = useState<string | null>(null);
@@ -141,7 +144,7 @@ export function MetasScreen() {
       </View>
 
       <ScrollView 
-        contentContainerStyle={[styles.content, wide && styles.wideContent, { paddingBottom: insets.bottom + 80 }]}
+        contentContainerStyle={[styles.content, wide && !bento && styles.wideContent, { paddingBottom: insets.bottom + 80 }]}
         showsVerticalScrollIndicator={false}
       >
         {goals.length === 0 ? (
@@ -162,6 +165,8 @@ export function MetasScreen() {
               <Text style={{ color: colors.primary, fontWeight: '600' }}>Criar meta</Text>
             </TouchableOpacity>
           </View>
+        ) : bento ? (
+          <MetasBento goals={goals} getSaved={getGoalSavedAmount} today={financialDate(today)} onNew={openNewGoalModal} onEdit={handleEditGoal} onDelete={handleDeleteGoal} />
         ) : (
           goals.map(goal => {
             const savedAmount = getGoalSavedAmount(goal.id);

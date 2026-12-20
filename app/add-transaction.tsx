@@ -28,6 +28,7 @@ import {
   RecurrenceType,
 } from '@/constants/types';
 import { RecurrenceActionModal } from '@/components/RecurrenceActionModal';
+import { AddTransactionBento } from '@/components/addTransactionBento';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 const WEEK_DAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -59,6 +60,7 @@ export default function AddTransactionScreen() {
   const insets = useSafeAreaInsets();
   const { height: screenHeight, width: screenWidth, fontScale } = useWindowDimensions();
   const wide = screenWidth / fontScale >= 1100; // PC: formulário em 2 colunas
+  const bento = Platform.OS === 'web' && wide; // PC: layout Bento (janela centralizada)
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => savingRef.current);
     return () => subscription.remove();
@@ -433,6 +435,74 @@ export default function AddTransactionScreen() {
       showError(error instanceof Error ? error.message : 'Confira as datas do lançamento.');
     }
   };
+
+  if (bento && hasAccounts) {
+    const recurringStart = !isEditing && recurrence !== 'unica';
+    return (
+      <>
+        <AddTransactionBento
+          isEditing={isEditing}
+          saving={saving}
+          loading={loading}
+          type={type}
+          setType={setType}
+          isCreditCardSelected={isCreditCardSelected}
+          amount={amount}
+          onAmountChange={handleAmountChange}
+          description={description}
+          onDescriptionChange={(text) => { setDescription(text); setDescriptionFocused(true); }}
+          onDescriptionFocus={() => setDescriptionFocused(true)}
+          onDescriptionBlur={() => setTimeout(() => setDescriptionFocused(false), 150)}
+          suggestions={suggestions}
+          applySuggestion={applySuggestion}
+          accounts={accounts}
+          accountId={accountId}
+          setAccountId={setAccountId}
+          targetAccountId={targetAccountId}
+          setTargetAccountId={setTargetAccountId}
+          tags={tags}
+          tag={tag}
+          setTag={setTag}
+          projects={projects}
+          projectId={projectId}
+          setProjectId={setProjectId}
+          goals={goals ?? []}
+          goalIds={goalIds}
+          setGoalIds={setGoalIds}
+          installments={installments}
+          setInstallments={setInstallments}
+          recurrence={recurrence}
+          setRecurrence={setRecurrence}
+          recurrenceOptions={RECURRENCE_OPTIONS}
+          recurrenceEnd={recurrenceEnd}
+          setRecurrenceEnd={setRecurrenceEnd}
+          recurrenceCount={recurrenceCount}
+          setRecurrenceCount={setRecurrenceCount}
+          openEndCalendar={() => setCalendarTarget('end')}
+          paid={paid}
+          setPaid={setPaid}
+          dateValue={recurringStart ? recurrenceStart : date}
+          setDateValue={recurringStart ? setRecurrenceStart : setDate}
+          dateLabel={isCreditCardSelected ? 'Data da Compra' : 'Data do Lançamento'}
+          transactionToEdit={transactionToEdit}
+          onSubmit={handleSubmit}
+          onClose={() => { if (!savingRef.current) router.back(); }}
+        />
+        {renderCalendar()}
+        <RecurrenceActionModal
+          visible={recurrenceActionVisible}
+          actionType='edit'
+          onClose={() => setRecurrenceActionVisible(false)}
+          onSelect={(mode) => {
+            setRecurrenceActionVisible(false);
+            if (pendingTxData) {
+              void persist(pendingTxData, mode);
+            }
+          }}
+        />
+      </>
+    );
+  }
 
   return (
     <KeyboardAvoidingView
