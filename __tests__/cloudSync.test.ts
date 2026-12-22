@@ -167,3 +167,40 @@ it('o servidor sincroniza sozinho de tempos em tempos', async () => {
     await new Promise(r => server.close(r));
   }
 });
+
+const CONTAS = '[{"id":"bank"}]';
+
+it('PC novo com lista vazia recebe a nuvem em vez de gerar conflito ou apagar as contas', async () => {
+  for (const policy of [undefined, 'local'] as const) {
+    fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir);
+    const cloud = fakeCloud();
+    cloud.rows.set('accounts', { value: CONTAS, version: 175 });
+    const s = createStorage(dir, { cloud });
+    cloud.online = false;
+    await s.apply({ set: [['accounts', '[]']] }); await settle();
+    cloud.online = true;
+    const st = await s.sync(policy);
+    expect(st.conflicts).toEqual([]);
+    expect(s.readAll().accounts).toBe(CONTAS);
+    expect(cloud.rows.get('accounts')).toEqual({ value: CONTAS, version: 175 });
+  }
+});
+
+it('mesmo valor nos dois lados não é conflito', async () => {
+  const cloud = fakeCloud();
+  cloud.rows.set('onboarding', { value: 'true', version: 1 });
+  const s = createStorage(dir, { cloud });
+  await s.apply({ set: [['onboarding', 'true']] });
+  const st = await s.sync();
+  expect(st.conflicts).toEqual([]);
+  expect(st.pending).toBe(0);
+});
+
+it('apagar a última conta num PC já sincronizado continua indo para a nuvem', async () => {
+  const cloud = fakeCloud();
+  cloud.rows.set('accounts', { value: CONTAS, version: 1 });
+  const s = createStorage(dir, { cloud });
+  await s.sync();
+  await s.apply({ set: [['accounts', '[]']] }); await settle();
+  expect(cloud.rows.get('accounts')).toEqual({ value: '[]', version: 2 });
+});

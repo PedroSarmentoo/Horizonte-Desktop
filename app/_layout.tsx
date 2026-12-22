@@ -81,7 +81,8 @@ function AppContent() {
           options={{ 
             presentation: 'modal', 
             animation: 'fade',
-            contentStyle: { backgroundColor: colors.background, width: '100%', maxWidth: formMaxWidth, alignSelf: 'center' },
+            // PC largo: sem limite aqui (antes: maxWidth: formMaxWidth); a própria janela se centraliza e define a largura.
+            contentStyle: { backgroundColor: colors.background, width: '100%', maxWidth: formMaxWidth > 760 ? '100%' : formMaxWidth, alignSelf: 'center' },
             gestureEnabled: true,
             animationDuration: 250,
           }} 

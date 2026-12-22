@@ -15,6 +15,15 @@ jest.mock('../services/notificationService', () => ({ cancelLegacyReminders: jes
 beforeEach(async () => { jest.clearAllMocks(); await AsyncStorage.clear(); });
 
 describe('useStore hook', () => {
+  it('abrir o app não grava a lista de contas (PC novo não pode mandar lista vazia para a nuvem)', async () => {
+    const spy = AsyncStorage.setItem as jest.Mock;
+    spy.mockClear();
+    const { result } = renderHook(() => useStore());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => { await result.current.reloadData(); });
+    expect(spy.mock.calls.filter(c => c[0] === '@horizonte:accounts')).toEqual([]);
+  });
+
   it('remove lembretes antigos agendados ao carregar e ao apagar os dados', async () => {
     const { result } = renderHook(() => useStore());
     await waitFor(() => expect(result.current.loading).toBe(false));

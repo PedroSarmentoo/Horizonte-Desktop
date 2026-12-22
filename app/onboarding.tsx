@@ -12,7 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/hooks/useTheme';
 import { useStoreContext } from '@/context/StoreContext';
-import { useRouter } from 'expo-router';
+import { usePathname, useRouter } from 'expo-router';
 
 const STEPS = [
   {
@@ -50,6 +50,7 @@ export default function OnboardingScreen() {
   const { colors } = useTheme();
   const { completeOnboarding } = useStoreContext();
   const router = useRouter();
+  const pathname = usePathname();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [layoutWidth, setLayoutWidth] = useState(width);
   const flatListRef = useRef<FlatList>(null);
@@ -67,9 +68,9 @@ export default function OnboardingScreen() {
     }
   };
 
-  const handleFinish = async () => {
-    await completeOnboarding();
-    router.replace('/');
+  const handleFinish = () => {
+    void completeOnboarding(); // a tela inicial troca sozinha assim que o estado muda
+    if (pathname !== '/') router.replace('/'); // só quando aberta pelo endereço /onboarding
   };
 
   const renderItem = ({ item }: { item: typeof STEPS[0] }) => (

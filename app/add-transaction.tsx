@@ -89,7 +89,8 @@ export default function AddTransactionScreen() {
   const [projectId, setProjectId] = useState<string | undefined>(undefined);
   const [goalIds, setGoalIds] = useState<string[]>([]);
 
-  const handleAmountChange = (text: string) => setAmount(formatCurrencyMask(text));
+  // Campo apagado (ou só zeros) volta a ficar vazio; antes virava "0,00" e contava como preenchido.
+  const handleAmountChange = (text: string) => setAmount(Number(text.replace(/\D/g, '')) ? formatCurrencyMask(text) : '');
   const [descriptionFocused, setDescriptionFocused] = useState(false);
   // "Memória": sugestões a partir de lançamentos anteriores (só ao criar, não ao editar)
   const suggestions = useMemo(
@@ -138,14 +139,19 @@ export default function AddTransactionScreen() {
     return acc?.type === 'cartao_credito';
   }, [accountId, accounts]);
 
+  // Estorno: receita que já estava num cartão (planilha/backup). Editar não pode transformá-la em despesa.
+  const isCardRefund = isCreditCardSelected && type === 'receita' && transactionToEdit?.type === 'receita'
+    && accounts.some(a => a.id === transactionToEdit.accountId && a.type === 'cartao_credito');
+
   useEffect(() => {
-    if (isCreditCardSelected && type !== 'despesa') {
+    // Antes: if (isCreditCardSelected && type !== 'despesa')
+    if (isCreditCardSelected && type !== 'despesa' && !isCardRefund) {
       setType('despesa');
       if (!isEditing) {
         setPaid(false);
       }
     }
-  }, [isCreditCardSelected, type, isEditing]);
+  }, [isCreditCardSelected, type, isEditing, isCardRefund]);
 
   // Novo lançamento: trocar entre cartão e conta corrente refaz o padrão de "pago"
   // (cartão fica em aberto; conta corrente já nasce paga), sem herdar o estado da conta anterior.
@@ -206,6 +212,8 @@ export default function AddTransactionScreen() {
       const fallbackAccountId = accounts?.find(account => account.type !== 'cartao_credito')?.id ?? accounts?.[0]?.id ?? '';
       setAccountId(initialAccountId ?? fallbackAccountId);
       const acc = accounts?.find(a => a.id === (initialAccountId || fallbackAccountId));
+      // Aberto já com um cartão: sem isto, o setType acima desfazia a regra de que cartão só aceita despesa.
+      if (acc?.type === 'cartao_credito') setType('despesa');
       setPaid(acc?.type === 'cartao_credito' ? false : true);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -479,7 +487,7 @@ export default function AddTransactionScreen() {
           setRecurrenceEnd={setRecurrenceEnd}
           recurrenceCount={recurrenceCount}
           setRecurrenceCount={setRecurrenceCount}
-          openEndCalendar={() => setCalendarTarget('end')}
+          shortcutsBlocked={recurrenceActionVisible}
           paid={paid}
           setPaid={setPaid}
           dateValue={recurringStart ? recurrenceStart : date}
@@ -489,7 +497,6 @@ export default function AddTransactionScreen() {
           onSubmit={handleSubmit}
           onClose={() => { if (!savingRef.current) router.back(); }}
         />
-        {renderCalendar()}
         <RecurrenceActionModal
           visible={recurrenceActionVisible}
           actionType='edit'

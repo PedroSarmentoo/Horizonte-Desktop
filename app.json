@@ -2,7 +2,7 @@
   "expo": {
     "name": "Horizonte",
     "slug": "horizonte",
-    "version": "1.4.0",
+    "version": "1.4.2",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "backgroundColor": "#0E0E10",
@@ -18,7 +18,7 @@
       "bundleIdentifier": "com.horizonte.financas"
     },
     "android": {
-      "versionCode": 5,
+      "versionCode": 7,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",

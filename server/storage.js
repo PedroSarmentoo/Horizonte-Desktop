@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const RETRY_AFTER_FAILURE_MS = 30000;
+const isEmpty = value => value === undefined || value === null || value === '[]' || value === '{}';
 
 /**
  * Armazenamento chave→texto em um único arquivo JSON, com escrita atômica e cópia diária.
@@ -131,7 +132,12 @@ function createStorage(dir, { cloud } = {}) {
       seen.add(key);
       const dirty = state.dirty[key];
       if (dirty && state.versions[key] !== row.version) {
-        if (policy === 'cloud') { if (data[key] !== row.value) changed = true; data[key] = row.value; state.versions[key] = row.version; delete state.dirty[key]; }
+        // Mesmo valor nos dois lados não é conflito. Aparelho que nunca sincronizou a chave e só tem
+        // lista vazia não pode apagar a da nuvem, nem escolhendo "este PC".
+        const neverSynced = state.versions[key] === undefined && isEmpty(data[key]) && !isEmpty(row.value);
+        if (data[key] === row.value) { state.versions[key] = row.version; delete state.dirty[key]; }
+        else if (neverSynced) { data[key] = row.value; state.versions[key] = row.version; delete state.dirty[key]; changed = true; }
+        else if (policy === 'cloud') { if (data[key] !== row.value) changed = true; data[key] = row.value; state.versions[key] = row.version; delete state.dirty[key]; }
         else if (policy === 'local') state.versions[key] = row.version;
         else conflicts.add(key);
       } else if (!dirty) {

@@ -1,10 +1,11 @@
 // components/addTransactionBento.tsx — layout PC (largo) do "Novo lançamento", igual ao protótipo Bento aprovado.
 // Toda a lógica (estado, validação, salvar) continua em app/add-transaction.tsx; aqui só há apresentação.
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { View, Text, TouchableOpacity, TextInput, ScrollView, StyleSheet, ViewStyle, Platform, Pressable, Modal, Keyboard, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons'
 import { Account, Goal, Project, RecurrenceType, Tag, Transaction, TransactionType } from '@/constants/types'
+import { dayKey } from '@/lib/financialDate'
 import { baseDescription } from '@/lib/descriptionMemory'
 import { MAX_RECURRENCES } from '@/lib/transactionInput'
 import { formatCurrency } from '@/lib/utils'
@@ -64,7 +65,8 @@ export interface AddTransactionBentoProps {
   setRecurrenceEnd: (v: string) => void
   recurrenceCount: string
   setRecurrenceCount: (v: string) => void
-  openEndCalendar: () => void
+  /** Há outra janela por cima (escolha de recorrências): Enter e Esc são dela. */
+  shortcutsBlocked: boolean
   paid: boolean
   setPaid: (v: boolean) => void
   /** Data efetiva (lançamento único/edição = data; repetição = início). */
@@ -76,12 +78,13 @@ export interface AddTransactionBentoProps {
   onClose: () => void
 }
 
-type Pop = null | 'from' | 'to' | 'card' | 'inst' | 'goal' | 'proj' | 'cal'
+type Pop = null | 'from' | 'to' | 'card' | 'inst' | 'goal' | 'proj' | 'cal' | 'end'
 
 export function AddTransactionBento(p: AddTransactionBentoProps) {
   const t = THEME[p.type]
   const { height: winH, width: winW, fontScale } = useWindowDimensions()
-  const modalMaxW = Math.min(1360, Math.max(880, winW - 160))
+  // Antes: Math.min(1360, ...). Em monitores acima de ~2200 px a janela acompanha a tela, até 1600.
+  const modalMaxW = Math.min(Math.min(1600, Math.max(1360, winW * 0.62)), Math.max(880, winW - 160))
   const big = winW >= 1500 && winH >= 900
   const wide = useBentoWide() // false no celular: formulário em uma coluna, tela cheia
   const insets = useSafeAreaInsets()
@@ -120,36 +123,51 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
   }, [pop])
 
   // Atalhos: Enter salva, Esc fecha (primeiro fecha o menu aberto).
+  // Fase de captura: o TextInput da web para a propagação da tecla, e o atalho não chegava com o cursor num campo.
+  const tabNav = useRef(false) // o foco atual veio do Tab (e não do mouse nem de uma janela que fechou)
   useEffect(() => {
     if (typeof window === 'undefined' || !window.addEventListener) return
+    const onMouse = () => { tabNav.current = false }
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') tabNav.current = true
+      if (p.shortcutsBlocked || e.repeat || e.isComposing) return
       if (e.key === 'Escape') {
         e.preventDefault()
         if (pop) setPop(null)
         else if (!p.saving) p.onClose()
       } else if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !pop) {
         const el = e.target as HTMLElement | null
-        if (el && (el.tagName === 'BUTTON' || el.getAttribute?.('role') === 'button')) return
+        // Botão focado pelo teclado (Tab) é acionado pelo Enter; botão só clicado com o mouse não é repetido: o Enter salva.
+        if (el && (el.tagName === 'BUTTON' || el.getAttribute?.('role') === 'button') && tabNav.current) return
         e.preventDefault()
+        e.stopPropagation()
         if (!p.saving && !p.loading) p.onSubmit()
       }
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('mousedown', onMouse, true)
+    return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('mousedown', onMouse, true) }
   })
 
-  // Saldo da conta depois deste lançamento
-  const balanceAfter = useMemo(() => {
-    if (!account || credit) return null
-    let bal = account.balance
-    const orig = p.transactionToEdit
-    if (orig && orig.paid) {
-      if (orig.accountId === account.id) bal -= orig.type === 'receita' ? orig.amount : -orig.amount
-      if (orig.type === 'transferencia' && orig.targetAccountId === account.id) bal -= orig.amount
-    }
-    if (!p.paid) return bal
-    return p.type === 'receita' ? bal + numeric : bal - numeric
-  }, [account, credit, p.transactionToEdit, p.paid, p.type, numeric])
+  // Saldo de uma conta depois deste lançamento: tira o efeito do original (edição) e soma o novo.
+  // Mesma regra de calculateAccountBalances: não pago ou com data futura não mexe no saldo.
+  const todayKey = dayKey(new Date())
+  const future = dayKey(parse(p.dateValue)) > todayKey
+  const orig = p.transactionToEdit
+  const balanceWith = (acc: Account) => {
+    const effect = (type: TransactionType, amount: number, from?: string, to?: string) =>
+      (from === acc.id ? (type === 'receita' ? amount : -amount) : 0) + (type === 'transferencia' && to === acc.id ? amount : 0)
+    let bal = acc.balance
+    if (orig && orig.paid && dayKey(orig.date) <= todayKey) bal -= effect(orig.type, orig.amount, orig.accountId, orig.targetAccountId)
+    if (p.paid && !future) bal += effect(p.type, numeric, p.accountId, p.targetAccountId)
+    return bal
+  }
+  const balanceAfter = !account || credit ? null : balanceWith(account)
+  const refund = credit && p.type === 'receita' // estorno já existente no cartão
+  const unpaidLabel = p.type === 'receita' ? 'não recebido' : p.type === 'transferencia' ? 'não feita' : 'não pago'
+  // Editar nunca cria lançamentos: "Repetir" só aparece para quem já é recorrente (para tirar a marca ou trocar a frequência da série).
+  const wasRecurring = !!orig && orig.recurrence !== 'unica'
+  const inSeries = wasRecurring && (!!orig?.groupId || /^\d+-\d+$/.test(orig?.id ?? ''))
 
   const today = fmt(new Date())
   const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return fmt(d) })()
@@ -198,16 +216,16 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
               const on = p.type === k
               return (
                 <TouchableOpacity key={k} accessibilityRole="button" accessibilityLabel={`Tipo: ${k}`} accessibilityState={{ selected: on, disabled: credit }} disabled={credit}
-                  style={[s.segBtn, !wide && { paddingHorizontal: 4, minHeight: 44 }, on && { backgroundColor: THEME[k].bg, borderColor: THEME[k].ln }]} onPress={() => { p.setType(k); closePop() }}>
-                  {!(large && !wide) && <Ionicons name={TYPE_ICON[k] as any} size={14} color={on ? THEME[k].fg : P.muted} />}
+                  style={[s.segBtn, !wide && { paddingHorizontal: 4, minHeight: 44, flexGrow: k === 'transferencia' ? 1.35 : 1 }, on && { backgroundColor: THEME[k].bg, borderColor: THEME[k].ln }]} onPress={() => { p.setType(k); closePop() }}>
+                  {!((large || winW < 400) && !wide) && <Ionicons name={TYPE_ICON[k] as any} size={14} color={on ? THEME[k].fg : P.muted} />}
                   <Text style={[s.segText, !wide && { fontSize: 13 }, { color: on ? THEME[k].fg : P.muted }]} numberOfLines={1} maxFontSizeMultiplier={1.25}>{TYPE_LABEL[k]}</Text>
                 </TouchableOpacity>
               )
             })}
           </View>
-          {credit && <Text style={s.hint}>* Cartões aceitam apenas despesas</Text>}
+          {credit && <Text style={s.hint}>{refund ? 'Estorno no cartão' : '* Cartões aceitam apenas despesas'}</Text>}
 
-          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode={wide ? 'none' : 'on-drag'} automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} style={s.bodyScroll} showsVerticalScrollIndicator>
+          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode={wide ? 'none' : 'on-drag'} automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} style={[s.bodyScroll, s.darkScroll]} showsVerticalScrollIndicator>
           <View style={[s.body, !wide && { flexDirection: 'column', paddingHorizontal: padX, gap: 16 }]}>
             {/* ---------- ESQUERDA: hero ---------- */}
             <View style={[s.hero, !wide && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' }, { borderColor: t.ln }, pop === 'cal' && { zIndex: 70 }]}>
@@ -240,13 +258,14 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
                   placeholder="Descrição (ex.: Mercado, Salário…)"
                   placeholderTextColor="#52525B"
                 />
+                {/* preventDefault no mouse mantém o foco no campo: sem isso a lista some antes de o clique terminar. */}
                 {p.suggestions.length > 0 && (
-                  <View style={s.sugBox}>
+                  <View style={s.sugBox} {...(Platform.OS === 'web' ? { onMouseDown: (e: any) => e.preventDefault() } : null) as any}>
                     <Text style={s.sugHint}>Usar lançamento anterior</Text>
                     {p.suggestions.map(sg => {
                       const acc = p.accounts.find(a => a.id === sg.accountId)
                       return (
-                        <TouchableOpacity key={sg.id} accessibilityRole="button" accessibilityLabel={`Usar lançamento anterior: ${baseDescription(sg.description)}`} style={s.sugRow} onPressIn={() => p.applySuggestion(sg)}>
+                        <TouchableOpacity key={sg.id} accessibilityRole="button" accessibilityLabel={`Usar lançamento anterior: ${baseDescription(sg.description)}`} style={s.sugRow} onPress={() => p.applySuggestion(sg)}>
                           <Ionicons name="time-outline" size={16} color={P.muted} />
                           <View style={{ flex: 1 }}>
                             <Text style={s.sugTitle} numberOfLines={1}>{baseDescription(sg.description)}</Text>
@@ -279,13 +298,23 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
               </View>
 
               <View style={s.chips}>
-                {!(credit && p.installments > 1) && (
-                  <Chip label="Repetir" a11y={recurring ? 'Repetição ativada' : 'Ativar repetição'} on={recurring} t={t} icon="repeat" onPress={() => { if (recurring) p.setRecurrence('unica'); else { p.setRecurrence('mensal'); p.setInstallments(1) } }} />
+                {(p.isEditing ? wasRecurring : !(credit && p.installments > 1)) && (
+                  <Chip label="Repetir" a11y={recurring ? 'Repetição ativada' : 'Ativar repetição'} on={recurring} t={t} icon="repeat" onPress={() => { if (recurring) p.setRecurrence('unica'); else if (p.isEditing) p.setRecurrence(orig!.recurrence); else { p.setRecurrence('mensal'); p.setInstallments(1) } }} />
                 )}
-                {!credit && <Chip label="Ainda não pago" a11y="Lançamento ainda não pago" on={!p.paid} t={t} icon="time-outline" onPress={() => p.setPaid(!p.paid)} />}
+                {!credit && <Chip label={`Ainda ${unpaidLabel}`} a11y={`Lançamento ainda ${unpaidLabel}`} on={!p.paid} t={t} icon="time-outline" onPress={() => p.setPaid(!p.paid)} />}
               </View>
 
-              {recurring && (
+              {recurring && p.isEditing && inSeries && (
+                <View style={s.recBox}>
+                  <View style={s.chips}>
+                    {p.recurrenceOptions.filter(o => o.value !== 'unica').map(o => (
+                      <Chip key={o.value} label={o.label} a11y={`Repetição: ${o.label}`} on={p.recurrence === o.value} t={t} onPress={() => p.setRecurrence(o.value)} />
+                    ))}
+                  </View>
+                  <Text style={[s.sub, { marginTop: 8 }]}>Trocar a frequência só muda as datas da série. Editar não cria nem apaga lançamentos.</Text>
+                </View>
+              )}
+              {recurring && !p.isEditing && (
                 <View style={s.recBox}>
                   <View style={s.chips}>
                     {p.recurrenceOptions.filter(o => o.value !== 'unica').map(o => (
@@ -293,7 +322,7 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
                     ))}
                   </View>
                   <View style={[s.chips, { alignItems: 'center' }]}>
-                    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Fim da repetição" style={[s.chip, { maxWidth: '100%' }, chipStyle(!!p.recurrenceEnd)]} onPress={p.openEndCalendar}>
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Fim da repetição" style={[s.chip, { maxWidth: '100%', minHeight: wide ? 40 : 44 }, chipStyle(!!p.recurrenceEnd)]} onPress={() => togglePop('end')}>
                       <Ionicons name="calendar-outline" size={13} color={p.recurrenceEnd ? t.fg : P.muted} />
                       <Text style={[s.chipText, chipText(!!p.recurrenceEnd), { flexShrink: 1 }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{p.recurrenceEnd ? `Termina em ${p.recurrenceEnd}` : 'Termina em (opcional)'}</Text>
                     </TouchableOpacity>
@@ -303,6 +332,16 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
                       </TouchableOpacity>
                     )}
                   </View>
+                  {pop === 'end' && (
+                    <CalendarPop
+                      wide={wide}
+                      onClose={closePop}
+                      value={p.recurrenceEnd || p.dateValue}
+                      today={today}
+                      color={t.fg}
+                      onConfirm={v => { p.setRecurrenceEnd(v); closePop() }}
+                    />
+                  )}
                   {!p.recurrenceEnd && (
                     <View style={{ gap: 6 }}>
                       <View style={s.countRow}>
@@ -319,20 +358,20 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
                 <View style={s.sumBox}>
                   {credit ? (
                     <>
-                      <Text style={s.sumLbl}>{p.installments > 1 ? `${p.installments}x no cartão` : 'À vista no cartão'}</Text>
-                      <Text style={s.sumVal}>{formatCurrency(numeric / Math.max(1, p.installments))}</Text>
+                      <Text style={s.sumLbl}>{refund ? 'Valor do estorno' : p.installments > 1 ? (p.isEditing ? `Valor desta parcela (compra em ${p.installments}x)` : `${p.installments}x no cartão`) : 'À vista no cartão'}</Text>
+                      <Text style={s.sumVal}>{/* Na edição o valor já é o da parcela. */}{formatCurrency(p.isEditing ? numeric : numeric / Math.max(1, p.installments))}</Text>
                     </>
                   ) : (
                     <>
-                      <Text style={s.sumLbl}>{p.paid ? 'Saldo da conta depois' : 'Saldo da conta (não pago, sem efeito ainda)'}</Text>
+                      <Text style={s.sumLbl}>{!p.paid ? `Saldo da conta (${unpaidLabel}, sem efeito ainda)` : future ? 'Saldo da conta (só muda na data)' : 'Saldo da conta depois'}</Text>
                       <Text style={[s.sumVal, balanceAfter !== null && balanceAfter < 0 && { color: P.down }]}>{balanceAfter === null ? '—' : formatCurrency(balanceAfter)}</Text>
                     </>
                   )}
                 </View>
-                {p.type === 'transferencia' && targetAccount && p.paid && (
+                {p.type === 'transferencia' && targetAccount && p.paid && !future && (
                   <View style={[s.sumBox, { marginTop: 8 }]}>
                     <Text style={s.sumLbl}>Saldo de {targetAccount.name} depois</Text>
-                    <Text style={s.sumVal}>{formatCurrency(targetAccount.balance + numeric)}</Text>
+                    <Text style={s.sumVal}>{formatCurrency(balanceWith(targetAccount))}</Text>
                   </View>
                 )}
               </View>
@@ -353,7 +392,7 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
                       const on = p.tag === tg.label
                       return (
                         <TouchableOpacity key={tg.id} accessibilityRole="button" accessibilityLabel={`Categoria: ${tg.label}`} accessibilityState={{ selected: on }}
-                          style={[s.cat, on && { backgroundColor: t.bg, borderColor: t.ln }]} onPress={() => p.setTag(tg.label)}>
+                          style={[s.cat, wide && s.catWide, on && { backgroundColor: t.bg, borderColor: t.ln }]} onPress={() => p.setTag(tg.label)}>
                           <Ionicons name={(tg.icon || 'pricetag-outline') as any} size={19} color={on ? t.fg : tg.color} />
                           <Text style={[s.catText, { color: on ? t.fg : P.text2 }]} numberOfLines={1} maxFontSizeMultiplier={1.25}>{tg.label}</Text>
                         </TouchableOpacity>
@@ -474,9 +513,10 @@ export function AddTransactionBento(p: AddTransactionBentoProps) {
 /* ---------- peças ---------- */
 
 function Chip({ label, a11y, on, t, onPress, icon }: { label: string; a11y: string; on: boolean; t: TypeTheme; onPress: () => void; icon?: string }) {
+  const wide = useBentoWide()
   return (
     <TouchableOpacity accessibilityRole="button" accessibilityLabel={a11y} accessibilityState={{ selected: on }} onPress={onPress}
-      style={[s.chip, { maxWidth: '100%', minHeight: 40, borderColor: on ? t.ln : P.line, backgroundColor: on ? t.bg : P.bg }]}>
+      style={[s.chip, { maxWidth: '100%', minHeight: wide ? 40 : 44, borderColor: on ? t.ln : P.line, backgroundColor: on ? t.bg : P.bg }]}>
       {icon ? <Ionicons name={icon as any} size={13} color={on ? t.fg : P.muted} /> : null}
       <Text style={[s.chipText, { color: on ? t.fg : P.text2, flexShrink: 1 }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{label}</Text>
     </TouchableOpacity>
@@ -498,10 +538,36 @@ function Field({ icon, caption, value, onPress, muted, accessibilityLabel }: { i
 
 function PopBox({ children, up, maxHeight }: { children: React.ReactNode; up?: boolean; maxHeight?: number }) {
   const wide = useBentoWide()
+  const { width: winW, height: winH } = useWindowDimensions()
+  const ref = useRef<View>(null)
+  const [at, setAt] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
+  useEffect(() => {
+    if (wide) ref.current?.measureInWindow((x, y, w, h) => setAt({ x, y, w, h }))
+  }, [wide, winW, winH])
   // PC: lista flutuante sobre o formulário. Celular: a lista entra no fluxo (empurra o conteúdo), pois
   // filhos absolutos fora da área do ScrollView ficam cortados e sem toque no Android.
   if (!wide) return <View style={[s.pop, s.popFlow, maxHeight ? { maxHeight } : null]}>{children}</View>
-  return <View style={[s.pop, up ? { bottom: '100%', marginBottom: 6 } : { top: '100%', marginTop: 6 }, maxHeight ? { maxHeight } : null]}>{children}</View>
+  // A lista abre num Modal, por cima da janela toda: dentro do ScrollView ela era cortada e ficava atrás da linha de baixo.
+  // Abre no lado pedido se couber; senão, no lado com mais espaço. Lista maior que o espaço rola por dentro.
+  const gap = 6, edge = 12, want = maxHeight ?? 380
+  const above = at ? at.y - gap - edge : 0
+  const below = at ? winH - (at.y + at.h) - gap - edge : 0
+  // Largura mínima para o valor da parcela não quebrar em duas linhas em janelas estreitas.
+  const w = Math.max(at?.w ?? 0, 320)
+  const x = at ? Math.max(edge, Math.min(at.x, at.x + at.w - (at.x > winW / 2 ? w : at.w))) : 0
+  const openUp = up ? above >= want || above >= below : below < want && above > below
+  return (
+    <>
+      <View ref={ref} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      {at && (
+        <Modal transparent visible animationType="none">
+          <View {...BP} style={[s.pop, { left: x, right: undefined, width: w, padding: 0, overflow: 'hidden', maxHeight: Math.min(want, openUp ? above : below) }, openUp ? { bottom: winH - at.y + gap } : { top: at.y + at.h + gap }]}>
+            <ScrollView style={s.darkScroll} contentContainerStyle={{ padding: 6 }}>{children}</ScrollView>
+          </View>
+        </Modal>
+      )}
+    </>
+  )
 }
 
 function Row({ children, on, color, label, onPress }: { children: React.ReactNode; on: boolean; color: string; label: string; onPress: () => void }) {
@@ -517,20 +583,34 @@ function CalendarPop({ value, today, color, onConfirm, wide, onClose }: { value:
   const { width: winW } = useWindowDimensions()
   const [draft, setDraft] = useState(value)
   const [view, setView] = useState(() => { const d = parse(value); return new Date(d.getFullYear(), d.getMonth(), 1) })
+  const [fast, setFast] = useState(false) // título tocado: escolher mês e ano
   const month = view.getMonth()
+  const go = (n: number) => setView(new Date(view.getFullYear() + (fast ? n : 0), month + (fast ? 0 : n), 1))
   const first = new Date(view.getFullYear(), month, 1)
   const cells = Array.from({ length: 42 }, (_, i) => new Date(view.getFullYear(), month, 1 - first.getDay() + i))
   const box = (
-    <View style={wide ? s.calPop : [s.calBox, { width: Math.min(340, winW - 32) }]}>
+    <View style={[s.calBox, { width: Math.min(340, winW - 32) }]}>
       <View style={s.calHead}>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Mês anterior do calendário" style={[s.calNav, !wide && s.calNavTouch]} onPress={() => setView(new Date(view.getFullYear(), month - 1, 1))}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={fast ? 'Ano anterior do calendário' : 'Mês anterior do calendário'} style={[s.calNav, !wide && s.calNavTouch]} onPress={() => go(-1)}>
           <Ionicons name="chevron-back" size={18} color={P.text2} />
         </TouchableOpacity>
-        <Text style={s.calTitle}>{MONTHS[month]} {view.getFullYear()}</Text>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Próximo mês do calendário" style={[s.calNav, !wide && s.calNavTouch]} onPress={() => setView(new Date(view.getFullYear(), month + 1, 1))}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Escolher mês e ano" style={{ minHeight: wide ? 32 : 44, flexDirection: 'row', alignItems: 'center', gap: 5 }} onPress={() => setFast(v => !v)}>
+          <Text style={s.calTitle}>{fast ? '' : `${MONTHS[month]} `}{view.getFullYear()}</Text>
+          <Ionicons name={fast ? 'caret-up' : 'caret-down'} size={10} color={P.muted} />
+        </TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={fast ? 'Próximo ano do calendário' : 'Próximo mês do calendário'} style={[s.calNav, !wide && s.calNavTouch]} onPress={() => go(1)}>
           <Ionicons name="chevron-forward" size={18} color={P.text2} />
         </TouchableOpacity>
       </View>
+      {fast ? (
+        <View style={[s.calGrid, { height: 36 * 7, alignContent: 'space-around' }]}>
+          {MONTHS.map((m, i) => (
+            <TouchableOpacity key={m} accessibilityRole="button" accessibilityLabel={`Mês: ${m}`} accessibilityState={{ selected: i === month }} style={[s.calMonth, i === month && { borderColor: color }]} onPress={() => { setView(new Date(view.getFullYear(), i, 1)); setFast(false) }}>
+              <Text style={[s.calDayText, i === month && { color }]}>{m.slice(0, 3)}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      ) : (
       <View style={s.calGrid}>
         {GRID_DAYS.map((d, i) => <View key={`h${i}`} style={s.calCell}><Text style={s.calWd}>{d}</Text></View>)}
         {cells.map(d => {
@@ -548,6 +628,7 @@ function CalendarPop({ value, today, color, onConfirm, wide, onClose }: { value:
           )
         })}
       </View>
+      )}
       <View style={[s.calFoot, !wide && { flexWrap: 'wrap' }]}>
         <Text style={[s.calLong, !wide && { flexBasis: '100%' }]} numberOfLines={2} maxFontSizeMultiplier={1.3}>{longDate(draft)}</Text>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Hoje" style={[s.calBtnG, !wide && s.calBtnTouch]} onPress={() => { setDraft(today); const d = parse(today); setView(new Date(d.getFullYear(), d.getMonth(), 1)) }}>
@@ -559,8 +640,8 @@ function CalendarPop({ value, today, color, onConfirm, wide, onClose }: { value:
       </View>
     </View>
   )
-  if (wide) return box
-  // Celular: o calendário abre numa janela própria, centralizada, por cima de tudo (e do teclado).
+  // O calendário abre numa janela própria, centralizada, por cima de tudo (e do teclado).
+  // Antes, no PC: if (wide) return box (ficava cortado em janelas baixas).
   return (
     <Modal transparent visible animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <Pressable accessibilityLabel="Fechar calendário" style={s.calOverlay} onPress={onClose}>
@@ -576,6 +657,8 @@ const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#08080A' },
   backdrop: { position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as any, top: 0, left: 0, right: 0, bottom: 0, zIndex: 40 },
   scroll: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, minHeight: 0 },
+  // Barra de rolagem escura (só existe na web/PC).
+  darkScroll: { ...(Platform.OS === 'web' ? { scrollbarColor: '#3F3F46 transparent', scrollbarWidth: 'thin' } : null) } as any,
   bodyScroll: { flexShrink: 1, minHeight: 0 },
   modal: { width: '100%', maxWidth: 880, maxHeight: '100%', flexShrink: 1, overflow: 'hidden', backgroundColor: P.card, borderWidth: 1, borderColor: P.line, borderRadius: 32, ...({ boxShadow: '0 30px 80px rgba(0,0,0,.6)' } as any) },
   head: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 22, paddingHorizontal: 28 },
@@ -620,6 +703,7 @@ const s = StyleSheet.create({
   two: { flexDirection: 'row', gap: 12 },
   cats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   cat: { width: '23.5%', flexGrow: 1, minWidth: 74, alignItems: 'center', gap: 3, borderWidth: 1, borderColor: P.line, backgroundColor: P.bg, borderRadius: 16, paddingVertical: 11, paddingHorizontal: 6 },
+  catWide: { width: 'calc((100% - 24px) / 4)' as any, flexGrow: 0 }, // PC: 4 colunas iguais, a última não estica
   catText: { fontSize: 12, fontWeight: '600' },
   pm: { flexDirection: 'row', gap: 8 },
   pop: { position: 'absolute', left: 0, right: 0, zIndex: 60, backgroundColor: '#1D1D21', borderWidth: 1, borderColor: '#33333A', borderRadius: 18, padding: 6, ...({ boxShadow: '0 18px 40px rgba(0,0,0,.55)' } as any) },
@@ -629,7 +713,6 @@ const s = StyleSheet.create({
   rowSub: { color: P.muted, fontSize: 12, textAlign: 'right' },
   popNote: { color: P.muted, fontSize: 11, paddingHorizontal: 12, paddingVertical: 6 },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  calPop: { position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as any, top: '50%', left: '50%', width: 320, zIndex: 80, ...({ transform: 'translate(-50%, -50%)' } as any), backgroundColor: '#1D1D21', borderWidth: 1, borderColor: '#33333A', borderRadius: 20, padding: 14, ...({ boxShadow: '0 18px 40px rgba(0,0,0,.55)' } as any) },
   calOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: 16 },
   calBox: { backgroundColor: '#1D1D21', borderWidth: 1, borderColor: '#33333A', borderRadius: 20, padding: 14 },
   calNavTouch: { width: 44, height: 44, borderRadius: 22 },
@@ -638,6 +721,7 @@ const s = StyleSheet.create({
   calNav: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   calTitle: { color: P.text, fontSize: 14, fontWeight: '800' },
   calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  calMonth: { width: '33.33%', height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 14, borderWidth: 1, borderColor: 'transparent' },
   calCell: { width: '14.2857%', height: 36, alignItems: 'center', justifyContent: 'center' },
   calWd: { color: P.muted, fontSize: 11, fontWeight: '700' },
   calDay: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },

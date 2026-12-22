@@ -60,10 +60,14 @@ let gradientSeq = 0
 /** Fundo em degradê diagonal (equivale a linear-gradient(150deg, from, to 70%)). */
 export function GradientBg({ from, to, stop = 0.7, radius = 24 }: { from: string; to: string; stop?: number; radius?: number }) {
   const [id] = useState(() => `gb${++gradientSeq}`)
-  return <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none" pointerEvents="none">
-    <Defs><LinearGradient id={id} x1="0" y1="0" x2="0.5" y2="1"><Stop offset="0" stopColor={from} /><Stop offset={stop} stopColor={to} /></LinearGradient></Defs>
-    <Rect x="0" y="0" width="100%" height="100%" rx={radius} fill={`url(#${id})`} />
-  </Svg>
+  // A View de fora cobre o card inteiro. No Android/iOS, um "100%" direto num filho absoluto
+  // desconta o padding do card e o degradê fica menor que o bloco.
+  return <View style={StyleSheet.absoluteFill} pointerEvents="none">
+    <Svg width="100%" height="100%" preserveAspectRatio="none">
+      <Defs><LinearGradient id={id} x1="0" y1="0" x2="0.5" y2="1"><Stop offset="0" stopColor={from} /><Stop offset={stop} stopColor={to} /></LinearGradient></Defs>
+      <Rect x="0" y="0" width="100%" height="100%" rx={radius} fill={`url(#${id})`} />
+    </Svg>
+  </View>
 }
 
 const spanFn = span

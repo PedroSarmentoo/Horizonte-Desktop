@@ -365,8 +365,12 @@ export function useStore() {
   // --- DEMAIS MÉTODOS ---
 
   const completeOnboarding = useCallback(async () => {
-    await AsyncStorage.setItem(STORAGE_KEYS.ONBOARDING, JSON.stringify(true));
+    // Abre o app na hora: no celular a gravação espera a fila da nuvem (antes o botão "Começar" parecia travado).
+    // Se a gravação falhar, as boas-vindas só aparecem de novo na próxima abertura.
+    // antes: await AsyncStorage.setItem(...); setHasSeenOnboarding(true);
     setHasSeenOnboarding(true);
+    try { await AsyncStorage.setItem(STORAGE_KEYS.ONBOARDING, JSON.stringify(true)); }
+    catch (e) { console.error('Erro ao gravar as boas-vindas:', e); }
   }, []);
   const addAccount = useCallback(
     (acc: Account) => enqueueFinancialWrite(async () => {
@@ -541,7 +545,10 @@ export function useStore() {
       setProjects(loadedProjects);
       setGoals(loadedGoals);
       setMonthlyBudgets(budgetsRaw[1] ? JSON.parse(budgetsRaw[1]) : {});
-      setHasSeenOnboarding(onboardingRaw[1] ? JSON.parse(onboardingRaw[1]) : false);
+      // Recarregar (nuvem) nunca traz as boas-vindas de volta com o app aberto; só limpar os dados faz isso.
+      // antes: setHasSeenOnboarding(onboardingRaw[1] ? JSON.parse(onboardingRaw[1]) : false);
+      const seenOnboarding = onboardingRaw[1] ? !!JSON.parse(onboardingRaw[1]) : false;
+      setHasSeenOnboarding(previous => previous || seenOnboarding);
 
       if (showPendingRaw[1] !== null) {
         setShowPendingState(JSON.parse(showPendingRaw[1]));
@@ -565,13 +572,15 @@ export function useStore() {
       }
 
       // Vencimento não confirma pagamento. Reconstrói somente o saldo realizado.
-      await syncBalances(loadedTransactions, loadedAccounts);
+      // Só em memória: abrir o app não grava nada. Gravar aqui mandava para a nuvem a lista vazia de um
+      // aparelho novo (ou uma lista lida antes de o download terminar), apagando as contas dos outros.
+      setAccounts(calculateAccountBalances(loadedAccounts, loadedTransactions));
     } catch (e) {
       console.error("Erro ao carregar dados:", e);
     } finally {
       setLoading(false);
     }
-  }, [syncBalances]);
+  }, []);
 
   // Recarregar passa pela mesma fila das gravações financeiras: nunca lê nem "recupera" o diário no meio de um lançamento.
   const reloadData = useCallback(() => enqueueFinancialWrite(loadData), [enqueueFinancialWrite, loadData]);

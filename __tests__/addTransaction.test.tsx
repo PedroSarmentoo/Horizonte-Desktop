@@ -91,3 +91,85 @@ it('preserva destino e data da ocorrencia ao editar transferencia recorrente', a
   await act(async () => fireEvent.press(ui.getByText('Somente este')));
   expect(mockStore.updateTransaction).toHaveBeenCalledWith(expect.objectContaining({ targetAccountId: 'b', date: expect.stringContaining('2026-03-10') }), 'single');
 });
+// ---------- Defeitos do diagnóstico de 22/12/2026 ----------
+const money = (v: number) => require('../lib/utils').formatCurrency(v);
+const card = { id: 'c', name: 'Cartão C', type: 'cartao_credito', color: '#000', closingDay: 1, dueDay: 10, balance: 0 };
+const edit = (tx: any) => { mockParams = { txId: 'x' }; mockStore.transactions = [{ id: 'x', description: 'Item', amount: 100, recurrence: 'unica', date: '2026-01-10', paid: true, accountId: 'a', type: 'despesa', ...tx }]; };
+const save = async (ui: any) => act(async () => fireEvent.press(ui.getByLabelText('Salvar lançamento')));
+
+it('mantém o estorno do cartão como receita ao salvar a edição', async () => {
+  mockStore.accounts = [bank, card];
+  edit({ type: 'receita', accountId: 'c', paid: false });
+  const ui = render(<Screen />);
+  expect(ui.getByText('Valor do estorno')).toBeTruthy();
+  await save(ui);
+  expect(mockStore.updateTransaction).toHaveBeenCalledWith(expect.objectContaining({ type: 'receita', accountId: 'c' }), 'single');
+});
+it('receita nova em cartão continua virando despesa', async () => {
+  mockStore.accounts = [bank, card]; mockParams = { type: 'receita', accountId: 'c' };
+  const ui = render(<Screen />);
+  fireEvent.changeText(ui.getByLabelText('Valor do lançamento'), '1000');
+  await save(ui);
+  expect(mockStore.addTransaction).toHaveBeenCalledWith(expect.objectContaining({ type: 'despesa' }));
+});
+it('não oferece Repetir ao editar um lançamento único', () => {
+  edit({});
+  const ui = render(<Screen />);
+  expect(ui.queryByLabelText('Ativar repetição')).toBeNull();
+});
+it('ao editar uma série mostra a frequência, sem prometer novos lançamentos', () => {
+  edit({ recurrence: 'mensal', groupId: 'g' });
+  const ui = render(<Screen />);
+  expect(ui.getByLabelText('Repetição: Mensal')).toBeTruthy();
+  expect(ui.queryByText(/Serão criados/)).toBeNull();
+  expect(ui.queryByLabelText('Quantidade de repetições')).toBeNull();
+});
+it('ao editar transferência não soma o valor de novo no destino', () => {
+  mockStore.accounts = [{ ...bank, balance: 800 }, { ...bank, id: 'b', name: 'Banco B', balance: 1200 }];
+  edit({ type: 'transferencia', targetAccountId: 'b', amount: 200 });
+  const ui = render(<Screen />);
+  expect(ui.getByText(money(1200))).toBeTruthy(); expect(ui.getByText(money(800))).toBeTruthy();
+  fireEvent.changeText(ui.getByLabelText('Valor do lançamento'), '30000');
+  expect(ui.getByText(money(1300))).toBeTruthy(); expect(ui.getByText(money(700))).toBeTruthy();
+});
+it('ao editar uma parcela mostra o valor da própria parcela', () => {
+  mockStore.accounts = [bank, card];
+  edit({ accountId: 'c', totalInstallments: 3, groupId: 'g' });
+  const ui = render(<Screen />);
+  expect(ui.getByText(/Valor desta parcela/)).toBeTruthy(); expect(ui.getByText(money(100))).toBeTruthy();
+  expect(ui.queryByText(money(100 / 3))).toBeNull();
+});
+it('data futura não altera a prévia do saldo', () => {
+  mockStore.accounts = [{ ...bank, balance: 500 }];
+  edit({ date: '2099-01-10' });
+  const ui = render(<Screen />);
+  expect(ui.getByText('Saldo da conta (só muda na data)')).toBeTruthy(); expect(ui.getByText(money(500))).toBeTruthy();
+});
+it('valor apagado fica vazio e a sugestão volta a preenchê-lo com um clique', () => {
+  mockStore.transactions = [{ id: 'old', description: 'Mercado', amount: 45.9, recurrence: 'unica', date: '2026-01-10', paid: true, accountId: 'a', type: 'despesa' }];
+  const ui = render(<Screen />);
+  const amount = () => ui.getByLabelText('Valor do lançamento');
+  fireEvent.changeText(amount(), '1000'); fireEvent.changeText(amount(), '');
+  expect(amount().props.value).toBe('');
+  fireEvent.changeText(ui.getByLabelText('Descrição do lançamento'), 'Merc');
+  fireEvent.press(ui.getByLabelText('Usar lançamento anterior: Mercado'));
+  expect(amount().props.value).toBe('45,90');
+});
+it('término da repetição usa o mesmo calendário e só vale ao confirmar', async () => {
+  const ui = render(<Screen />);
+  fireEvent.changeText(ui.getByLabelText('Valor do lançamento'), '1000');
+  fireEvent.press(ui.getByLabelText('Ativar repetição'));
+  fireEvent.press(ui.getByLabelText('Fim da repetição'));
+  fireEvent.press(ui.getByLabelText('Escolher mês e ano'));
+  fireEvent.press(ui.getByLabelText('Próximo ano do calendário'));
+  fireEvent.press(ui.getByLabelText('Mês: Março'));
+  const year = new Date().getFullYear() + 1;
+  fireEvent.press(ui.getByLabelText(`10/3/${year}`));
+  expect(ui.getByText('Termina em (opcional)')).toBeTruthy();
+  fireEvent.press(ui.getByLabelText('Confirmar data'));
+  expect(ui.getByText(`Termina em 10/03/${year}`)).toBeTruthy();
+});
+it('em receita o botão diz não recebido', () => {
+  mockParams = { type: 'receita' };
+  expect(render(<Screen />).getByText('Ainda não recebido')).toBeTruthy();
+});

@@ -5,6 +5,29 @@ Regra: toda atualização entregue aumenta a versão em `package.json` (e `app.j
 - **Novidade** (tela, recurso, mudança visível): 1.0.0 → 1.1.0
 - **Mudança grande/incompatível**: 1.x → 2.0.0
 
+## 1.4.2 — 22/12/2026
+Tela de Novo/Editar lançamento:
+- PC: as listas (parcelas, contas, cartões, metas e projetos) e o calendário abrem por cima da janela, sem cortar. A janela aproveita melhor monitores grandes, sem a faixa escura atrás, e a barra de rolagem é escura.
+- PC: Enter salva e Esc fecha também com o cursor em Valor ou Descrição. Esc no calendário "Termina em" não descarta mais o lançamento.
+- Edição: estorno em cartão continua receita ao salvar; "Repetir" não aparece mais em lançamento único (editar não cria repetições); corrigidas as prévias de saldo da transferência, do valor da parcela e de lançamentos com data futura.
+- Receita aberta já com um cartão escolhido volta a respeitar a regra de que cartão só aceita despesa.
+- Sugestão de lançamento anterior aceita clique rápido e volta a preencher o valor depois que ele é apagado.
+- O término da repetição usa o mesmo calendário da data, agora com escolha de mês e ano.
+- Telas pequenas: "Transferência" aparece inteira e os botões ficaram mais altos. Receita diz "Ainda não recebido" e transferência, "Ainda não feita".
+- PC: campos de texto usam a fonte do app.
+
+Boas-vindas:
+- "Começar" abre o app na hora. Antes, com a nuvem sincronizando ou com falha de gravação, o botão podia não fazer nada.
+
+Nuvem no celular:
+- Salvar não espera mais o download ou o envio da nuvem: grava na hora e sincroniza em seguida.
+- Dados que chegam de outro aparelho aparecem antes de o celular enviar os dele, para um lançamento salvo nesse momento não apagar o que chegou.
+
+## 1.4.1 — 22/12/2026
+- **Correção importante (nuvem):** entrar na nuvem num aparelho novo podia apagar as contas de todos os aparelhos. Abrir o app não grava mais a lista de contas, um aparelho que nunca sincronizou não substitui os dados da nuvem por uma lista vazia, e valores iguais nos dois lados não geram mais conflito.
+- Telas ajustadas para fonte ampliada do sistema (layout, tema e cores).
+- Celular: o degradê dos blocos agora cobre o card inteiro.
+
 ## 1.4.0 — 20/12/2026
 - PC: o menu lateral expande ao passar o mouse, com animação, e mostra o nome de cada botão.
 - Cartões: o visual novo agora vale também em janelas estreitas (blocos empilhados). "Mês atual" leva à fatura que a tela abre por padrão. Removidas as linhas "Crédito de meses anteriores aplicado" e "Crédito disponível para próximas faturas".

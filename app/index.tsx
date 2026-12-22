@@ -22,12 +22,29 @@ import { MetasScreen } from '@/components/screens/MetasScreen'
 import { ReceberScreen } from '@/components/screens/ReceberScreen'
 import { HomeLayoutScreen } from '@/components/screens/HomeLayoutScreen'
 import { TotaisLayoutScreen } from '@/components/screens/TotaisLayoutScreen'
-import { Redirect, useRouter } from 'expo-router'
+import { useRouter } from 'expo-router'
+import OnboardingScreen from './onboarding'
 
-export default function HomePage() {
-  const router = useRouter();
+export default function IndexPage() {
   const { colors } = useTheme()
   const store = useStoreContext()
+
+  if (store.loading) {
+    return (
+      <View style={[styles.loading, { backgroundColor: colors.background }]}>
+        <ActivityIndicator color={colors.primary} size="large" />
+      </View>
+    )
+  }
+  // Boas-vindas aqui dentro, sem trocar de rota: "Começar" não depende da navegação nativa do Android.
+  // antes: return <Redirect href="/onboarding" />
+  if (!store.hasSeenOnboarding) return <OnboardingScreen />
+  return <HomePage />
+}
+
+function HomePage() {
+  const router = useRouter();
+  const { colors } = useTheme()
   const [activeTab, setActiveTab] = useState<TabType>('saldos')
   const cardViewRef = useRef<CardViewState | null>(null)
   const saldosViewRef = useRef<SaldosViewState | null>(null)
@@ -55,19 +72,6 @@ export default function HomePage() {
       }
     }
   }, [defaultValues.accountId, defaultValues.type]);
-
-  // 👉 Redireciona para onboarding se não foi visto
-  if (!store.loading && !store.hasSeenOnboarding) {
-    return <Redirect href="/onboarding" />
-  }
-
-  if (store.loading) {
-    return (
-      <View style={[styles.loading, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={colors.primary} size="large" />
-      </View>
-    )
-  }
 
   const renderScreen = () => {
     switch (activeTab) {
