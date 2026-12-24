@@ -24,14 +24,12 @@ it('falha antes de carregar', async () => {
   await expect(AsyncStorage.getItem('a')).rejects.toThrow('não carregado');
 });
 
-it('carrega do servidor e lê', async () => {
-  await loadServerStorage();
-  expect(await AsyncStorage.getItem('a')).toBe('1');
-  expect(await AsyncStorage.getItem('x')).toBeNull();
-});
+// 24/12/2026: 'carrega do servidor e lê' juntado em 'multiSet e multiGet; getAllKeys lista as chaves; grava no servidor'
 
 it('multiSet e multiGet; getAllKeys lista as chaves; grava no servidor', async () => {
   await loadServerStorage();
+  expect(await AsyncStorage.getItem('a')).toBe('1');
+  expect(await AsyncStorage.getItem('x')).toBeNull();
   await AsyncStorage.multiSet([['b', '2'], ['c', '3']]);
   expect(await AsyncStorage.multiGet(['a', 'b', 'z'])).toEqual([['a', '1'], ['b', '2'], ['z', null]]);
   expect((await AsyncStorage.getAllKeys()).sort()).toEqual(['a', 'b', 'c']);
@@ -61,9 +59,21 @@ it('falha na gravação rejeita e não altera o cache', async () => {
 
 it('escritas simultâneas chegam ao servidor na ordem', async () => {
   await loadServerStorage();
+  const normal = fetchMock.getMockImplementation()!;
+  const arrived: string[] = [];
+  const apply = async (url: string, init?: { body?: string }) => {
+    if (init?.body) arrived.push(JSON.parse(init.body).set[0][1]);
+    return normal(url, init);
+  };
+  fetchMock.mockImplementation(apply);
+  fetchMock.mockImplementationOnce(async (url: string, init?: { body?: string }) => {
+    await new Promise(r => setTimeout(r, 20));
+    return apply(url, init);
+  });
   await Promise.all([AsyncStorage.setItem('k', '1'), AsyncStorage.setItem('k', '2'), AsyncStorage.setItem('k', '3')]);
   expect(server.k).toBe('3');
   expect(await AsyncStorage.getItem('k')).toBe('3');
+  expect(arrived).toEqual(['1', '2', '3']);
 });
 
 it('erro do servidor no carregamento rejeita', async () => {

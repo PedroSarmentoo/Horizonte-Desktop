@@ -1,9 +1,14 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const { isMergeable, merge3 } = require('./mergeLists');
 
 const RETRY_AFTER_FAILURE_MS = 30000;
+const MERGE_ATTEMPTS = 3;
 const isEmpty = value => value === undefined || value === null || value === '[]' || value === '{}';
+const LOCAL_ONLY_RE = /^@horizonte:(?:[a-z_]+_journal(?:_corrupt)?|corrupt:.*)$/;
+// Diários de gravação e quarentena ficam só neste aparelho, nunca vão nem vêm da nuvem.
+const isLocalOnly = key => LOCAL_ONLY_RE.test(key);
 
 /**
  * Armazenamento chave→texto em um único arquivo JSON, com escrita atômica e cópia diária.
@@ -15,7 +20,9 @@ const isEmpty = value => value === undefined || value === null || value === '[]'
 function createStorage(dir, { cloud } = {}) {
   const file = path.join(dir, 'horizonte.json');
   const stateFile = path.join(dir, 'cloud-state.json');
+  const baseFile = path.join(dir, 'cloud-base.json'); // último valor igual ao da nuvem de cada lista mesclável
   const backups = path.join(dir, 'backups');
+  let needsMerge = false; // a nuvem recusou uma lista mesclável: baixar, juntar e enviar de novo
   let queue = Promise.resolve();
   let failedAt = 0;
   const status = { enabled: false, online: null, pending: 0, conflicts: [], lastSync: null, error: null, revision: 0 };
@@ -59,11 +66,32 @@ function createStorage(dir, { cloud } = {}) {
     }
   }
   const state = loadState();
+  let bases = {};
+  try { bases = JSON.parse(fs.readFileSync(baseFile, 'utf8')) || {}; } catch { /* sem base: a junção vira união */ }
+  const setBase = (key, value) => { if (isMergeable(key) && bases[key] !== value) { bases[key] = value; writeJson(baseFile, bases); } };
   const refreshStatus = () => {
     status.pending = Object.keys(state.dirty).length;
     status.conflicts = [...state.conflicts];
   };
   const saveState = () => { writeJson(stateFile, state); refreshStatus(); };
+  // Migração: tira diários/quarentena do estado e apaga os que podem ter vindo de outro aparelho.
+  (() => {
+    const keys = new Set([...Object.keys(state.versions), ...Object.keys(state.dirty), ...state.conflicts].filter(isLocalOnly));
+    if (!keys.size) return;
+    const toRemove = [...keys].filter(key => state.versions[key] !== undefined && state.dirty[key] !== 'set');
+    if (toRemove.length) {
+      let data;
+      try { data = load(); } catch { return; } // arquivo corrompido: não grava nada e mantém o estado
+      let removed = false;
+      for (const key of toRemove) {
+        if (key in data) { delete data[key]; removed = true; }
+      }
+      if (removed) writeAtomic(data);
+    }
+    for (const key of keys) { delete state.versions[key]; delete state.dirty[key]; }
+    state.conflicts = state.conflicts.filter(k => !keys.has(k));
+    saveState();
+  })();
   refreshStatus();
 
   function dailyBackup() {
@@ -86,7 +114,10 @@ function createStorage(dir, { cloud } = {}) {
   /** Lê tudo. Lança erro se o arquivo existir mas estiver corrompido. */
   function readAll() { return load(); }
 
-  /** Aplica { set: [[chave, valor]], remove: [chave], clear } em ordem; nunca sobrescreve arquivo corrompido. */
+  /**
+   * Aplica { set: [[chave, valor]], remove: [chave], clear, base } em ordem; nunca sobrescreve arquivo corrompido.
+   * `base` traz o que a tela tinha das listas mescláveis: se a nuvem trouxe algo depois, junta em vez de apagar.
+   */
   function apply(change) {
     const run = enqueue(() => {
       for (const pair of change.set || []) {
@@ -94,11 +125,16 @@ function createStorage(dir, { cloud } = {}) {
       }
       const data = load();
       dailyBackup();
-      const forget = key => { if (state.versions[key] !== undefined) state.dirty[key] = 'remove'; else delete state.dirty[key]; };
+      const forget = key => { if (isLocalOnly(key)) return; if (state.versions[key] !== undefined) state.dirty[key] = 'remove'; else delete state.dirty[key]; }; // antes: const forget = key => { if (state.versions[key] !== undefined) state.dirty[key] = 'remove'; else delete state.dirty[key]; };
       if (change.clear) for (const key of Object.keys(data)) { delete data[key]; forget(key); }
       for (const [key, value] of change.set || []) {
-        data[key] = value;
-        state.dirty[key] = 'set';
+        // antes: data[key] = value;
+        const seenByApp = change.base && typeof change.base[key] === 'string' ? change.base[key] : undefined;
+        const stale = isMergeable(key) && seenByApp !== undefined && typeof data[key] === 'string' && data[key] !== seenByApp;
+        const merged = stale ? merge3(key, seenByApp, value, data[key], 'local') : null;
+        data[key] = merged === null ? value : merged;
+        if (merged !== null && merged !== value) status.revision++; // a tela recarrega com o resultado da junção
+        if (!isLocalOnly(key)) state.dirty[key] = 'set'; // antes: state.dirty[key] = 'set';
       }
       for (const key of change.remove || []) { delete data[key]; forget(key); }
       // A pendência vai ao disco antes dos dados: se o app morrer no meio, a edição não é tratada como "já enviada".
@@ -126,17 +162,27 @@ function createStorage(dir, { cloud } = {}) {
     dailyBackup();
     const seen = new Set();
     const conflicts = new Set();
+    const newBases = [];
     let changed = false;
     for (const row of rows) {
       const key = row.key;
+      if (isLocalOnly(key)) continue;
       seen.add(key);
       const dirty = state.dirty[key];
       if (dirty && state.versions[key] !== row.version) {
         // Mesmo valor nos dois lados não é conflito. Aparelho que nunca sincronizou a chave e só tem
         // lista vazia não pode apagar a da nuvem, nem escolhendo "este PC".
         const neverSynced = state.versions[key] === undefined && isEmpty(data[key]) && !isEmpty(row.value);
+        // Listas: junta item por item; só é conflito se o mesmo item mudou nos dois lados (aí `policy` decide só ele).
+        const merged = dirty === 'set' && isMergeable(key) && state.versions[key] !== undefined && typeof data[key] === 'string'
+          ? merge3(key, bases[key], data[key], row.value, policy) : null;
         if (data[key] === row.value) { state.versions[key] = row.version; delete state.dirty[key]; }
         else if (neverSynced) { data[key] = row.value; state.versions[key] = row.version; delete state.dirty[key]; changed = true; }
+        else if (merged !== null) {
+          if (merged !== data[key]) { data[key] = merged; changed = true; }
+          state.versions[key] = row.version;
+          if (merged === row.value) delete state.dirty[key];
+        }
         else if (policy === 'cloud') { if (data[key] !== row.value) changed = true; data[key] = row.value; state.versions[key] = row.version; delete state.dirty[key]; }
         else if (policy === 'local') state.versions[key] = row.version;
         else conflicts.add(key);
@@ -145,18 +191,20 @@ function createStorage(dir, { cloud } = {}) {
         data[key] = row.value;
         state.versions[key] = row.version;
       }
+      if (isMergeable(key) && state.versions[key] === row.version) newBases.push([key, row.value]);
     }
     for (const key of Object.keys(state.versions)) {
-      if (seen.has(key)) continue;
+      if (seen.has(key) || isLocalOnly(key)) continue; // antes: if (seen.has(key)) continue;
       // apagada na nuvem
       if (state.dirty[key] === 'set') delete state.versions[key];
       else { if (key in data) changed = true; delete data[key]; delete state.versions[key]; delete state.dirty[key]; }
     }
     for (const key of Object.keys(data)) {
-      if (!seen.has(key) && state.versions[key] === undefined) state.dirty[key] = 'set';
+      if (!isLocalOnly(key) && !seen.has(key) && state.versions[key] === undefined) state.dirty[key] = 'set'; // antes: if (!seen.has(key) && state.versions[key] === undefined) state.dirty[key] = 'set';
     }
     state.conflicts = [...conflicts];
     writeAtomic(data);
+    for (const [key, value] of newBases) setBase(key, value);
     saveState();
     if (changed) status.revision++; // o app aberto usa isto para recarregar os dados que vieram da nuvem
   }
@@ -170,6 +218,7 @@ function createStorage(dir, { cloud } = {}) {
         const data = load();
         if (typeof data[key] !== 'string') { delete state.dirty[key]; saveState(); return; } // nada local para enviar
         state.versions[key] = await cloud.put(key, data[key], state.versions[key] || 0);
+        setBase(key, data[key]);
       } else {
         if (state.versions[key]) await cloud.remove(key, state.versions[key]);
         delete state.versions[key];
@@ -177,7 +226,8 @@ function createStorage(dir, { cloud } = {}) {
       delete state.dirty[key];
     } catch (error) {
       if (error.kind !== 'conflict') throw error;
-      state.conflicts.push(key);
+      // antes: state.conflicts.push(key);
+      if (kind === 'set' && isMergeable(key)) needsMerge = true; else state.conflicts.push(key);
     }
     saveState();
   }
@@ -189,7 +239,7 @@ function createStorage(dir, { cloud } = {}) {
   let pushing = null;
   function pushSoon() {
     if (pushing || Date.now() - failedAt < RETRY_AFTER_FAILURE_MS) return pushing;
-    pushing = pushAll().then(succeed).catch(fail).finally(() => { pushing = null; });
+    pushing = pushAll().then(succeed).catch(fail).finally(() => { pushing = null; if (needsMerge) void sync(); });
     return pushing;
   }
 
@@ -197,8 +247,10 @@ function createStorage(dir, { cloud } = {}) {
   function sync(policy) {
     status.enabled = Boolean(cloud && cloud.enabled());
     if (!status.enabled) return Promise.resolve(cloudStatus());
-    return enqueue(() => pull(policy))
-      .then(() => { failedAt = 0; return pushAll(); })
+    const round = () => enqueue(() => { needsMerge = false; return pull(policy); })
+      .then(() => { failedAt = 0; return pushAll(); });
+    // Se outro aparelho gravar entre o nosso download e o envio, junta de novo.
+    return (async () => { for (let i = 0; i < MERGE_ATTEMPTS; i++) { await round(); if (!needsMerge) break; } })()
       .then(succeed)
       .catch(fail)
       .then(cloudStatus);
@@ -214,6 +266,7 @@ function createStorage(dir, { cloud } = {}) {
   function reset() {
     return enqueue(() => {
       state.versions = {}; state.dirty = {}; state.conflicts = [];
+      bases = {}; writeJson(baseFile, bases);
       saveState();
       Object.assign(status, { online: null, lastSync: null, error: null });
       failedAt = 0;

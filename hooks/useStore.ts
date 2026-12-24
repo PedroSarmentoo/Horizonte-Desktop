@@ -583,7 +583,13 @@ export function useStore() {
   }, []);
 
   // Recarregar passa pela mesma fila das gravações financeiras: nunca lê nem "recupera" o diário no meio de um lançamento.
-  const reloadData = useCallback(() => enqueueFinancialWrite(loadData), [enqueueFinancialWrite, loadData]);
+  // `before` (trazer dados de fora) roda na mesma vez da fila: nenhum lançamento é gravado entre ele e a recarga.
+  // antes: const reloadData = useCallback(() => enqueueFinancialWrite(loadData), [enqueueFinancialWrite, loadData]);
+  const reloadData = useCallback((before?: () => Promise<boolean | void>) => enqueueFinancialWrite(async () => {
+    if (before && (await before()) === false) return false; // nada mudou
+    await loadData();
+    return true;
+  }), [enqueueFinancialWrite, loadData]);
 
   useEffect(() => {
     reloadData();

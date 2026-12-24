@@ -39,11 +39,10 @@ afterEach(async () => { await new Promise(r => server.close(r)); fs.rmSync(dir, 
 const post = (route: string, body: unknown) => fetch(base + route, { method: 'POST', body: JSON.stringify(body) });
 const status = async () => (await fetch(base + '/api/cloud/status')).json();
 
-it('começa desconectado', async () => {
-  expect((await status()).enabled).toBe(false);
-});
+// 24/12/2026: 'começa desconectado' juntado em 'login traz os dados da nuvem e mostra a conta no status'
 
 it('login traz os dados da nuvem e mostra a conta no status', async () => {
+  expect((await status()).enabled).toBe(false);
   const res = await post('/api/cloud/login', { email: ' eu@x.com ', password: 'certa' });
   expect(res.status).toBe(200);
   const s = await res.json();

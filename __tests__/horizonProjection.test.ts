@@ -86,6 +86,7 @@ describe('meta de gasto diário', () => {
     const days = run([...spent, rent]);
     expect(days[9].dailyPlan).toBeCloseTo((3000 - 1000 - 900) / 21, 2);
     expect(days[10].dailyPlan).toBeCloseTo(days[9].dailyPlan, 2);
+    expect(days.at(-1)!.balance).toBeCloseTo(5000 - 1000 - 21 * days[9].dailyPlan, 2);
   });
 
   it('gastar mais que a meta hoje reduz a meta dos dias seguintes', () => {
@@ -98,11 +99,7 @@ describe('meta de gasto diário', () => {
     expect(days[10].dailyPlan).toBeCloseTo(days[9].dailyPlan, 2);
   });
 
-  it('despesa fixa e fatura de cartão consomem o orçamento do mês', () => {
-    const withRent = run([rent]);
-    const without = run([]);
-    expect(without[9].dailyPlan - withRent[9].dailyPlan).toBeCloseTo(1000 / 21, 2);
-  });
+  // 24/12/2026: 'despesa fixa e fatura de cartão consomem o orçamento do mês' removido, coberto por 'divide o orçamento restante pelos dias que faltam, contando hoje' e 'em meses futuros a meta parte do orçamento inteiro menos os fixos'
 
   it('meta zero quando fixos e gastos já passam do orçamento', () => {
     const days = run([...spent, rent], 1500);
@@ -116,10 +113,7 @@ describe('meta de gasto diário', () => {
     expect(days.at(-1)!.balance).toBeCloseTo(4000, 2);
   });
 
-  it('o saldo projetado desconta a meta dos dias futuros', () => {
-    const days = run([...spent, rent]);
-    expect(days.at(-1)!.balance).toBeCloseTo(5000 - 1000 - 21 * days[9].dailyPlan, 2);
-  });
+  // 24/12/2026: 'o saldo projetado desconta a meta dos dias futuros' juntado em 'divide o orçamento restante pelos dias que faltam, contando hoje'
 
   it('despesa pendente atrasada conta como gasto de hoje, não do dia original', () => {
     const days = run([...spent, rent, expense('atrasada', 300, '2026-09-05', { paid: false })]);

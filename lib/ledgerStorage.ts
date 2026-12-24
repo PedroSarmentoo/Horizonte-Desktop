@@ -45,6 +45,11 @@ export async function recoverLedgerWrite() {
             await AsyncStorage.removeItem(journalKey);
             return;
         }
+        // Valor que não é nem o anterior nem o novo: a nuvem já juntou outra coisa. Desfazer apagaria isso.
+        if (current.some(([, value], i) => value !== next[i][1] && value !== previous[i][1])) {
+            await AsyncStorage.removeItem(journalKey);
+            return;
+        }
     }
     await restore(previous);
 }

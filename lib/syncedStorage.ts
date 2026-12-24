@@ -1,11 +1,15 @@
 // Armazenamento do app no celular: AsyncStorage de verdade + espelho na nuvem (lib/cloudSync.ts).
 // O metro.config.js usa este módulo no lugar de '@react-native-async-storage/async-storage'
-// nas plataformas nativas; o import abaixo (feito a partir deste arquivo) vai ao módulo real.
-import RawAsyncStorage from '@react-native-async-storage/async-storage';
+// nas plataformas nativas; 'raw-async-storage' é o nome que leva ao módulo real (ver metro.config.js).
+// antes: import RawAsyncStorage from '@react-native-async-storage/async-storage';
+import RawAsyncStorage from 'raw-async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { AppState } from 'react-native';
 import { CloudConfig, ConfigStore, createCloudClient } from './cloudClient';
 import { createCloudSync, isReserved } from './cloudSync';
+
+// Pacote montado errado: avisa logo ao abrir, em vez de deixar o app sem gravar.
+if (typeof RawAsyncStorage?.getItem !== 'function') throw new Error('Armazenamento do aparelho indisponível neste pacote.');
 
 const CONFIG_KEY = 'horizonte_cloud_session';
 

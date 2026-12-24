@@ -53,3 +53,9 @@ it('separa projetos realizados e previstos sem varrer o histórico a cada consul
   const index = buildFinancialIndex([bank], [tx({ projectId: 'p', amount: 50 }), tx({ id: 'planned', projectId: 'p', type: 'despesa', amount: 200, paid: false })], [], today);
   expect(index.projects.get('p')).toEqual({ income: 50, spent: 200, available: -150, realisedIncome: 50, realisedSpent: 0 });
 });
+it('inclui compra no crédito paga com data futura em realisedSpent e mantém a não paga fora de realisedSpent', () => {
+  const paidCard = tx({ id: 'card-paid', accountId: 'card', type: 'despesa', paymentMethod: 'credito', amount: 120, date: '2026-11-10', paid: true, projectId: 'p' });
+  const unpaidCard = tx({ id: 'card-unpaid', accountId: 'card', type: 'despesa', paymentMethod: 'credito', amount: 80, date: '2026-10-10', paid: false, projectId: 'p' });
+  const index = buildFinancialIndex([bank, card], [paidCard, unpaidCard], [], today);
+  expect(index.projects.get('p')).toEqual({ income: 0, spent: 200, available: -200, realisedIncome: 0, realisedSpent: 120 });
+});

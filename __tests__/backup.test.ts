@@ -15,19 +15,13 @@ const data = {
   userSettings: { dailyAllowance: 100, safetyMargin: 200 }, themeMode: 'dark', primaryColor: '#FF7043',
 };
 
-it('exporta todos os dados e configurações necessários para recuperar a instalação', () => {
-  expect(buildBackup(data).data).toEqual(data);
-});
-
-it('preserva orçamentos de janeiro e dezembro usando os índices de mês do aplicativo', async () => {
-  const snapshot = { ...data, monthlyBudgets: { '2026-00': 100, '2026-11': 200 } };
-  await restoreBackup(buildBackup(snapshot));
-  expect((await createBackup()).data.monthlyBudgets).toEqual(snapshot.monthlyBudgets);
-});
+// 24/12/2026: 'exporta todos os dados e configurações necessários para recuperar a instalação' removido, coberto por 'recupera um backup completo em armazenamento vazio e mantém o mesmo conteúdo ao exportar'
+// 24/12/2026: 'preserva orçamentos de janeiro e dezembro usando os índices de mês do aplicativo' juntado em 'recupera um backup completo em armazenamento vazio e mantém o mesmo conteúdo ao exportar'
 
 it('recupera um backup completo em armazenamento vazio e mantém o mesmo conteúdo ao exportar', async () => {
-  await restoreBackup(buildBackup(data));
-  expect((await createBackup()).data).toEqual(data);
+  const snapshot = { ...data, monthlyBudgets: { ...data.monthlyBudgets, '2026-00': 100, '2026-11': 200 } };
+  await restoreBackup(buildBackup(snapshot));
+  expect((await createBackup()).data).toEqual(snapshot);
   expect(await AsyncStorage.getItem('@horizonte:theme_mode')).toBe('dark');
   expect(await AsyncStorage.getItem('@horizonte:restore_journal')).toBeNull();
 });

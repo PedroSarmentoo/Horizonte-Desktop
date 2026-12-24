@@ -1,6 +1,8 @@
 // Substitui o AsyncStorage na web: mesma API, dados guardados no servidor local (server/storage.js).
 // O cache em memória é carregado antes de o app renderizar; escritas vão ao servidor em ordem e
 // só alteram o cache depois que o servidor confirma.
+import { isMergeable } from '../server/mergeLists';
+
 let cache: Record<string, string> | null = null;
 let writes: Promise<unknown> = Promise.resolve();
 
@@ -31,8 +33,12 @@ function loaded() {
 
 function persist(change: Change): Promise<void> {
   const run = writes.then(async () => {
-    loaded();
-    const response = await fetch('/api/storage', { method: 'POST', body: JSON.stringify(change) });
+    // O cache só é trocado dentro da fila da loja (reloadData), então é a mesma lista que a tela usou para gravar.
+    const known = loaded();
+    const listed = (change.set || []).map(([key]) => key).filter(key => isMergeable(key) && known[key] !== undefined);
+    const body = listed.length ? { ...change, base: Object.fromEntries(listed.map(key => [key, known[key]])) } : change;
+    // antes: body: JSON.stringify(change)
+    const response = await fetch('/api/storage', { method: 'POST', body: JSON.stringify(body) });
     if (!response.ok) throw new Error(`Falha ao gravar dados (${response.status}).`);
     const data = loaded();
     if (change.clear) for (const key of Object.keys(data)) delete data[key];

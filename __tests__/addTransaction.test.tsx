@@ -51,15 +51,19 @@ it('expõe a quantidade da recorrência e salva o número escolhido', async () =
   expect(mockStore.addTransaction).toHaveBeenCalledWith(expect.objectContaining({ recurrence: 'diaria', calculatedRecurrenceCount: 30 }));
 });
 
-it.each(['0', '1001', '1.5', 'abc'])('rejeita quantidade de recorrências inválida: %s', value => {
+// 24/12/2026: 'rejeita quantidade de recorrências inválida: %s' juntado em 'rejeita quantidade de recorrências inválida'
+it('rejeita quantidade de recorrências inválida', () => {
   const ui = render(<Screen />);
   fireEvent.changeText(ui.getByLabelText('Valor do lançamento'), '1000');
   fireEvent.press(ui.getByLabelText('Ativar repetição'));
   fireEvent.press(ui.getByLabelText('Repetição: Diária'));
-  fireEvent.changeText(ui.getByLabelText('Quantidade de repetições'), value);
-  fireEvent.press(ui.getByLabelText('Salvar lançamento'));
-  expect(mockStore.addTransaction).not.toHaveBeenCalled();
-  expect(Alert.alert).toHaveBeenCalled();
+  for (const value of ['0', '1001', '1.5', 'abc']) {
+    (Alert.alert as jest.Mock).mockClear();
+    fireEvent.changeText(ui.getByLabelText('Quantidade de repetições'), value);
+    fireEvent.press(ui.getByLabelText('Salvar lançamento'));
+    expect(mockStore.addTransaction).not.toHaveBeenCalled();
+    expect(Alert.alert).toHaveBeenCalled();
+  }
 });
 
 it('identifica campos, seleção e calendário e adapta o formulário ao teclado Android', () => {

@@ -324,12 +324,21 @@ function Extras({ goals, projects, index, onNavigate, onProject, showTx }: { goa
     })}
     {projects.map(project => {
       const stats = index.projects.get(project.id) || EMPTY_PROJECT
+      const isGastos = project.kind === 'gastos'
+      const pending = Math.max(0, Math.round((stats.spent - stats.realisedSpent) * 100) / 100)
       const progress = project.targetBudget > 0 ? Math.min(stats.spent / project.targetBudget, 1) : 0
       return <TouchableOpacity key={project.id} accessibilityRole="button" accessibilityLabel={`Abrir projeto ${project.name}`} onPress={() => onProject(project)} style={span(3, undefined, 12)}>
         <Card style={{ padding: 20, gap: 8, justifyContent: 'center', flex: 1 }}>
           <Text numberOfLines={1} style={{ fontSize: 13, color: mix(project.color, '#FFFFFF', 0.5), fontWeight: '600' }}>Projeto · {project.name}</Text>
-          <Text numberOfLines={2} style={{ fontSize: 18, fontWeight: '700', color: P.text }}>{money(stats.spent)} <Text style={{ fontSize: 13, color: P.muted, fontWeight: '500' }}>de {money(project.targetBudget)}</Text></Text>
-          <Bar value={progress} color={stats.spent > project.targetBudget ? P.down : project.color} />
+          {/* Original: <Text numberOfLines={2} style={{ fontSize: 18, fontWeight: '700', color: P.text }}>{money(stats.spent)} <Text style={{ fontSize: 13, color: P.muted, fontWeight: '500' }}>de {money(project.targetBudget)}</Text></Text> */}
+          {/* Original: <Bar value={progress} color={stats.spent > project.targetBudget ? P.down : project.color} /> */}
+          {isGastos ? <>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 18, fontWeight: '700', color: P.text }}>{money(stats.spent)}</Text>
+            <Text numberOfLines={1} style={{ fontSize: 12, color: P.muted }}>{pending > 0 ? `Falta pagar: ${money(pending)}` : 'gasto até agora'}</Text>
+          </> : <>
+            <Text numberOfLines={2} style={{ fontSize: 18, fontWeight: '700', color: P.text }}>{money(stats.spent)} <Text style={{ fontSize: 13, color: P.muted, fontWeight: '500' }}>de {money(project.targetBudget)}</Text></Text>
+            <Bar value={progress} color={stats.spent > project.targetBudget ? P.down : project.color} />
+          </>}
         </Card>
       </TouchableOpacity>
     })}

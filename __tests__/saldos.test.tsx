@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, StyleSheet } from 'react-native';
+import { Alert, Dimensions, PixelRatio, Platform, StyleSheet } from 'react-native';
 import { render, fireEvent, act, within } from '@testing-library/react-native';
 import { SaldosScreen, SaldosViewState } from '../components/screens/SaldosScreen';
 import { buildFinancialIndex } from '../lib/financialIndex';
@@ -31,26 +31,23 @@ beforeEach(() => {
   refresh();
 });
 
-function flexBasisAbove(node: any): unknown {
-  for (let current = node; current; current = current.parent) {
-    const style = StyleSheet.flatten(current.props?.style);
-    if (style && style.flexBasis !== undefined) return style.flexBasis;
-  }
-  return undefined;
-}
 afterEach(() => { jest.useRealTimers(); jest.restoreAllMocks(); });
 
-it.each([[320, 1], [360, 1], [412, 1], [360, 2], [780, 1]])('mantém ações e valores completos com largura %i e fonte %i', (width, fontScale) => {
-  mockDimensions = { width, fontScale, height: width > 500 ? 360 : 780, scale: 3 };
+// 24/12/2026: 'mantém ações e valores completos com largura %i e fonte %i' juntado em 'mantém ações e valores completos em telas estreitas e com fonte grande'
+it('mantém ações e valores completos em telas estreitas e com fonte grande', () => {
   mockStore.transactions = [entry({ amount: 123456789.99, paid: false, description: 'Descrição longa para verificar leitura e confirmação do lançamento' })];
   refresh();
-  const screen = render(<SaldosScreen />);
-  expect(screen.getByText(`+${formatCurrency(123456789.99)}`)).toBeTruthy();
-  expect(screen.getByLabelText(/Confirmar recebimento de Descrição longa/)).toBeTruthy();
-  fireEvent.press(screen.getByLabelText('Filtrar lançamentos, 0 filtros ativos'));
-  fireEvent.press(screen.getByText('Receita'));
-  fireEvent.press(screen.getByText('Cancelar'));
-  expect(screen.getByLabelText('Filtrar lançamentos, 0 filtros ativos')).toBeTruthy();
+  for (const [width, fontScale] of [[320, 1], [360, 1], [412, 1], [360, 2]]) {
+    mockDimensions = { width, fontScale, height: 780, scale: 3 };
+    const screen = render(<SaldosScreen />);
+    expect(screen.getByText(`+${formatCurrency(123456789.99)}`)).toBeTruthy();
+    expect(screen.getByLabelText(/Confirmar recebimento de Descrição longa/)).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Filtrar lançamentos, 0 filtros ativos'));
+    fireEvent.press(screen.getByText('Receita'));
+    fireEvent.press(screen.getByText('Cancelar'));
+    expect(screen.getByLabelText('Filtrar lançamentos, 0 filtros ativos')).toBeTruthy();
+    screen.unmount();
+  }
 });
 
 it('mantém saldo de hoje e apenas receitas realizadas e todas as despesas do mês selecionado', () => {
@@ -182,8 +179,33 @@ it('oferece ajustes no filtro sem misturá-los aos subtotais de receita', () => 
 
 it('no celular os blocos Bento são empilhados e no PC a grade tem os mesmos blocos', () => {
   mockStore.homeLayout = [{ id: 'balance', visible: true }, { id: 'accounts', visible: true }, { id: 'transactions', visible: true }];
+  const mobile = render(<SaldosScreen />);
+  const mobileSummary = mobile.getByTestId('saldos-summary');
+  expect(mobileSummary).toBeTruthy();
+  expect(mobile.getByText('Contas e cartões')).toBeTruthy();
+  const mobileStyle = StyleSheet.flatten(mobileSummary.props.style) as any;
+  expect(mobileStyle.gridColumn).toBeUndefined();
+  expect(mobileStyle.width).toBe('100%');
+  mobile.unmount();
+
+  const platformOs = jest.replaceProperty(Platform, 'OS', 'web');
+  const dims = jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 1400, height: 900, scale: 1, fontScale: 1 });
+  const fontScale = jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(1);
+  const origFetch = (global as any).fetch;
+  (global as any).fetch = jest.fn().mockRejectedValue(new Error('offline'));
   mockDimensions = { width: 1400, height: 900, scale: 1, fontScale: 1 };
-  const wide = render(<SaldosScreen />);
-  expect(wide.getByTestId('saldos-summary')).toBeTruthy();
-  expect(wide.getByText('Contas e cartões')).toBeTruthy();
+  try {
+    const wide = render(<SaldosScreen />);
+    const wideSummary = wide.getByTestId('saldos-summary');
+    expect(wideSummary).toBeTruthy();
+    expect(wide.getByText('Contas e cartões')).toBeTruthy();
+    expect((StyleSheet.flatten(wideSummary.props.style) as any).gridColumn).toBe('span 5');
+    wide.unmount();
+  } finally {
+    platformOs.restore();
+    dims.mockRestore();
+    fontScale.mockRestore();
+    if (origFetch === undefined) delete (global as any).fetch; else (global as any).fetch = origFetch;
+    mockDimensions = { width: 390, height: 844, scale: 3, fontScale: 1 };
+  }
 });

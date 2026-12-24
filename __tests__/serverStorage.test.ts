@@ -17,13 +17,11 @@ afterEach(async () => { await new Promise(r => server.close(r)); fs.rmSync(dir, 
 const post = (body: unknown) => fetch(base + '/api/storage', { method: 'POST', body: JSON.stringify(body) });
 const get = () => fetch(base + '/api/storage');
 
-it('grava e devolve valores', async () => {
-  expect((await post({ set: [['a', '1'], ['b', '2']] })).status).toBe(200);
-  expect(await (await get()).json()).toEqual({ a: '1', b: '2' });
-});
+// 24/12/2026: 'grava e devolve valores' juntado em 'remove chaves e limpa tudo'
 
 it('remove chaves e limpa tudo', async () => {
-  await post({ set: [['a', '1'], ['b', '2']] });
+  expect((await post({ set: [['a', '1'], ['b', '2']] })).status).toBe(200);
+  expect(await (await get()).json()).toEqual({ a: '1', b: '2' });
   await post({ remove: ['a'] });
   expect(await (await get()).json()).toEqual({ b: '2' });
   await post({ clear: true, set: [['c', '3']] });

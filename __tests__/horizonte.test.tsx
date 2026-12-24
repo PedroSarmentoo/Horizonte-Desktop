@@ -34,7 +34,7 @@ async function screen() {
 
 it('mostra a fatura no vencimento do mês atual', async () => {
   const ui = await screen();
-  fireEvent.press(ui.getByLabelText(/5 de Outubro/));
+  fireEvent.press(ui.getByLabelText(/^5 de Outubro/));
   expect(ui.getByText('Fatura de cartão')).toBeTruthy();
 });
 
@@ -81,13 +81,7 @@ it('posiciona hoje na grade salva', async () => {
   gridScroll.mockRestore();
 });
 
-it('exibe a reserva de fatura nos detalhes do primeiro dia do mês seguinte', async () => {
-  mockStore.transactions = [{ ...tx, date: '2026-10-10' }];
-  const ui = await screen();
-  fireEvent.press(ui.getByLabelText('Próximo mês'));
-  fireEvent.press(ui.getByLabelText(/1 de Novembro,/));
-  expect(ui.getByText('Fatura de Cartão — reserva do mês')).toBeTruthy();
-});
+// 24/12/2026: 'exibe a reserva de fatura nos detalhes do primeiro dia do mês seguinte' juntado em 'controla a reserva no planejamento e preserva a preferência ao reabrir'
 
 it('controla a reserva no planejamento e preserva a preferência ao reabrir', async () => {
   mockStore.transactions = [{ ...tx, date: '2026-10-10' }];
@@ -95,11 +89,14 @@ it('controla a reserva no planejamento e preserva a preferência ao reabrir', as
   expect(ui.queryByText('Faturas no dia 1')).toBeNull();
   fireEvent.press(ui.getByLabelText('Próximo mês'));
   expect(ui.getByLabelText(`1 de Novembro, saldo ${formatCurrency(800)}`)).toBeTruthy();
+  fireEvent.press(ui.getByLabelText(/^1 de Novembro,/));
+  expect(ui.getByText('Fatura de Cartão — reserva do mês')).toBeTruthy();
+  fireEvent.press(ui.getByLabelText('Fechar'));
   fireEvent.press(ui.getByLabelText('Configurar planejamento'));
   expect(ui.getByText('Faturas no dia 1')).toBeTruthy();
   await act(async () => fireEvent(ui.getByLabelText('Reservar faturas no primeiro dia dos próximos meses'), 'valueChange', false));
   await act(async () => fireEvent.press(ui.getByText('Salvar planejamento')));
-  expect(ui.queryByLabelText(/^1 de Novembro,/)).toBeNull(); // sem reserva, o dia 1 deixa de ter movimento na agenda
+  expect(ui.getByLabelText(`1 de Novembro, saldo ${formatCurrency(1000)}`)).toBeTruthy();
   expect(ui.getByLabelText(`5 de Novembro, saldo ${formatCurrency(800)}`)).toBeTruthy();
   expect(await AsyncStorage.getItem('@horizonte:reserve_future_invoices')).toBe('false');
   ui.unmount();
@@ -129,4 +126,23 @@ it('informa falha ao salvar o controle e conserva o cálculo anterior', async ()
   await act(async () => fireEvent(ui.getByLabelText('Reservar faturas no primeiro dia dos próximos meses'), 'valueChange', false));
   expect(ui.getByText('Não foi possível salvar a opção de faturas. Tente novamente.')).toBeTruthy();
   expect(ui.getByLabelText('Reservar faturas no primeiro dia dos próximos meses').props.value).toBe(true);
+});
+
+it('exibe todos os dias do mês e o resultado da meta por dia', async () => {
+  mockToday = '2026-10-15';
+  mockStore.getEffectiveBudget = jest.fn(() => 310);
+  mockStore.transactions = [
+    { id: 'd1', description: 'Café', amount: 4, accountId: 'bank', type: 'despesa', paymentMethod: 'debito', date: '2026-10-01', recurrence: 'unica', paid: true },
+    { id: 'd2', description: 'Mercado', amount: 50, accountId: 'bank', type: 'despesa', paymentMethod: 'debito', date: '2026-10-02', recurrence: 'unica', paid: true },
+  ];
+  const ui = await screen();
+  expect(ui.getAllByLabelText(/^\d+ de Outubro,/)).toHaveLength(31);
+  expect(ui.getByText(`Sobrou ${formatCurrency(6)}`)).toBeTruthy();
+  expect(ui.getByLabelText(`1 de Outubro, saldo ${formatCurrency(1050)}, sobrou ${formatCurrency(6)}`)).toBeTruthy();
+  expect(ui.getByText(`Gastou ${formatCurrency(39.8)} a mais`)).toBeTruthy();
+  expect(ui.getByLabelText(`2 de Outubro, saldo ${formatCurrency(1000)}, gastou ${formatCurrency(39.8)} a mais`)).toBeTruthy();
+  expect(ui.getByText(/^Ainda pode gastar /)).toBeTruthy();
+  expect(ui.getByLabelText(/^15 de Outubro,.*, ainda pode gastar /)).toBeTruthy();
+  const day16 = ui.getByLabelText(/^16 de Outubro,/);
+  expect(day16.props.accessibilityLabel).not.toMatch(/sobrou|gastou|ainda pode gastar|na meta/i);
 });

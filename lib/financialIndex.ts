@@ -70,8 +70,10 @@ export function buildFinancialIndex(accounts: Account[], transactions: Transacti
     }
     if (tx.projectId) {
       const stats = projects.get(tx.projectId) || { ...EMPTY_PROJECT };
-      if (tx.type === 'receita') { stats.income += amount; if (realised) stats.realisedIncome += amount; }
-      else { stats.spent += amount; if (realised) stats.realisedSpent += amount; }
+      // Original: if (realised) — não reconhecia compra no crédito com a fatura já quitada; o status acima reconhece.
+      const settled = metadata.get(tx.id)!.status === 'realizado';
+      if (tx.type === 'receita') { stats.income += amount; if (settled) stats.realisedIncome += amount; }
+      else { stats.spent += amount; if (settled) stats.realisedSpent += amount; }
       projects.set(tx.projectId, stats);
     }
     if (realised && tx.goalIds?.length && amount > 0) {

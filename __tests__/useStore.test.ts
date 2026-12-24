@@ -125,49 +125,7 @@ describe('useStore hook', () => {
     expect(result.current.accounts[0].balance).toBe(700);
   });
 
-  it('Cenário 2: Updates project spent amount correctly', async () => {
-    const { result } = renderHook(() => useStore());
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    const project = {
-      name: 'Viagem',
-      targetBudget: 5000,
-      color: '#FFF',
-      active: true,
-    };
-
-    await act(async () => {
-      await result.current.clearAllData();
-      await result.current.addProject(project);
-    });
-
-    const addedProject = result.current.projects[0];
-    expect(addedProject).toBeDefined();
-
-    await act(async () => {
-      await result.current.addTransaction({
-        description: 'Passagem Aérea',
-        amount: 1500,
-        type: 'despesa',
-        date: new Date().toISOString(),
-        accountId: 'acc_dummy', // Não importa a conta pro projeto
-        recurrence: 'unica',
-        paid: true,
-        projectId: addedProject.id,
-      });
-    });
-
-    // O projeto agora precisa ser processado com a transação
-    // O useStore processa isso na tela via useMemo, mas podemos verificar se a transação
-    // foi salva com o projectId e tentar calcular localmente ou verificar se os dados estão consistentes
-    const projectTx = result.current.transactions.find(tx => tx.projectId === addedProject.id);
-    expect(projectTx).toBeDefined();
-    expect(projectTx?.amount).toBe(1500);
-
-    // Verifica a nova função centralizada
-    const spent = result.current.getProjectSpent(addedProject.id);
-    expect(spent).toBe(1500);
-  });
+  // 24/12/2026: 'Cenário 2: Updates project spent amount correctly' removido, coberto por 'Cenário 3: getProjectSpent should include both "despesa" and "transferencia"'
 
   it('mantém todos os projetos quando são criados em sequência', async () => {
     const { result } = renderHook(() => useStore());

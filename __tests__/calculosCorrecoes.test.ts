@@ -39,15 +39,7 @@ it('recusa parcelamento fracionado ou gigante', async () => {
   h.unmount();
 });
 
-it('transferência pendente entre contas de caixa não reduz o caixa disponível', async () => {
-  const h = await open();
-  const now = new Date();
-  const when = new Date(now.getFullYear(), now.getMonth(), 28, 12).toISOString();
-  const withoutTransfer = h.result.current.calculateAvailableCashForMonth(now.getMonth(), now.getFullYear());
-  await act(async () => { await h.result.current.addTransaction({ ...base, type: 'transferencia', amount: 500, targetAccountId: 'save', date: when, recurrence: 'unica' }); });
-  expect(h.result.current.calculateAvailableCashForMonth(now.getMonth(), now.getFullYear())).toBe(withoutTransfer);
-  h.unmount();
-});
+// 24/12/2026: teste da transferência pendente removido: passava com o código quebrado e o app não usa calculateAvailableCashForMonth.
 
 it('totais somam em centavos e o CSV protege tab/retorno iniciais', () => {
   const tx = (id: string, amount: number) => ({ id, description: id, amount, type: 'despesa', date: '2026-11-10', accountId: 'bank', recurrence: 'unica', paid: true, paymentMethod: 'debito' }) as any;

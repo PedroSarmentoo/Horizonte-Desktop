@@ -12,8 +12,9 @@ export interface Project {
   targetBudget: number
   color: string
   active?: boolean
-  /** 'limite' = orçamento limite (foco nos gastos); ausente ou 'projeto' = projeto comum. */
-  kind?: 'projeto' | 'limite'
+  /** 'limite' = orçamento limite (foco nos gastos); 'gastos' = só controla quanto foi gasto, sem orçamento (targetBudget 0); ausente ou 'projeto' = projeto comum. */
+  // Original: kind?: 'projeto' | 'limite'
+  kind?: 'projeto' | 'limite' | 'gastos'
 }
 
 export interface Goal {

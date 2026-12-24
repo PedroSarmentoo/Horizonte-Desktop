@@ -123,35 +123,31 @@ it('sem nuvem configurada não faz nada', async () => {
   expect(cloud.rows.size).toBe(0);
 });
 
-it('gravação feita enquanto a anterior sobe continua pendente e não é perdida no próximo download', async () => {
-  const m = make();
-  await m.sync.sync();
-  await write(m, 'k', 'v1');
-  const realPut = m.cloud.put.bind(m.cloud);
-  let release!: () => void;
-  const gate = new Promise<void>(r => { release = r; });
-  m.cloud.put = async (k, v, e) => { await gate; return realPut(k, v, e); }; // envio lento
-  const first = m.sync.sync();
-  await new Promise(r => setTimeout(r, 10));
-  const second = write(m, "k", "v2"); // o usuário grava de novo durante o envio
-  release();
-  await first; await second;
-  m.cloud.put = realPut;
-  await m.sync.sync();
-  expect(m.raw.data.k).toBe('v2');
-  expect(m.cloud.rows.get('k')?.value).toBe('v2');
-});
+// 24/12/2026: 'gravação feita enquanto a anterior sobe continua pendente e não é perdida no próximo download' removido, coberto por 'gravar não espera o envio, e a segunda gravação sobe sozinha depois'
 
 it('download que entra na fila entre a gravação e o registro da mudança não apaga a gravação', async () => {
   const cloud = fakeCloud(); cloud.rows.set('k', { value: 'antigo', version: 1 });
   const m = make({}, cloud);
   await m.sync.sync();
-  const pull = new Promise<void>(r => setTimeout(r, 0)).then(() => m.sync.sync());
-  await m.sync.write(() => { m.raw.data.k = 'novo'; return Promise.resolve(); }, { set: ['k'] });
-  await pull;
-  await m.sync.sync();
+  cloud.rows.set('k', { value: 'outro', version: 2 });
+  const realFetch = cloud.fetchAll.bind(cloud);
+  let entered!: () => void;
+  let release!: () => void;
+  const atFetch = new Promise<void>(r => { entered = r; });
+  const gate = new Promise<void>(r => { release = r; });
+  cloud.fetchAll = async () => { const rows = await realFetch(); entered(); await gate; return rows; };
+  const pull = m.sync.sync();
+  await atFetch;
+  const saveJob = m.sync.write(async () => {
+    m.raw.data.k = 'novo';
+    cloud.fetchAll = realFetch;
+    release();
+    await new Promise(r => setTimeout(r, 10));
+  }, { set: ['k'] });
+  await Promise.all([pull, saveJob]);
   expect(m.raw.data.k).toBe('novo');
-  expect(m.cloud.rows.get('k')?.value).toBe('novo');
+  expect(cloud.rows.get('k')?.value).toBe('outro');
+  expect(m.sync.status().conflicts).toEqual(['k']);
 });
 
 const CONTAS = '[{"id":"bank"}]';

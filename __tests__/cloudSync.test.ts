@@ -79,19 +79,7 @@ it('offline guarda como pendente e envia ao voltar', async () => {
   expect(cloud.rows.get('a')?.value).toBe('1');
 });
 
-it('alteração dos dois lados vira conflito e não sobrescreve nada', async () => {
-  const cloud = fakeCloud();
-  const s = createStorage(dir, { cloud });
-  await s.apply({ set: [['a', '1']] }); await s.sync();
-  cloud.online = false;
-  await s.apply({ set: [['a', 'local']] }); await settle();
-  cloud.rows.set('a', { value: 'nuvem', version: 2 });
-  cloud.online = true;
-  const st = await s.sync();
-  expect(st.conflicts).toEqual(['a']);
-  expect(s.readAll().a).toBe('local');
-  expect(cloud.rows.get('a')?.value).toBe('nuvem');
-});
+// 24/12/2026: 'alteração dos dois lados vira conflito e não sobrescreve nada' juntado em 'resolver conflito: vale a nuvem ou vale o local'
 
 it('resolver conflito: vale a nuvem ou vale o local', async () => {
   for (const policy of ['cloud', 'local'] as const) {
@@ -103,7 +91,10 @@ it('resolver conflito: vale a nuvem ou vale o local', async () => {
     await s.apply({ set: [['a', 'local']] }); await settle();
     cloud.rows.set('a', { value: 'nuvem', version: 2 });
     cloud.online = true;
-    await s.sync();
+    const conflict = await s.sync();
+    expect(conflict.conflicts).toEqual(['a']);
+    expect(s.readAll().a).toBe('local');
+    expect(cloud.rows.get('a')?.value).toBe('nuvem');
     const st = await s.sync(policy);
     expect(st.conflicts).toEqual([]);
     expect(s.readAll().a).toBe(policy === 'cloud' ? 'nuvem' : 'local');

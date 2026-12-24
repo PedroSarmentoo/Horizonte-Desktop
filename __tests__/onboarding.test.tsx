@@ -44,12 +44,7 @@ async function openLastStep() {
 }
 beforeEach(() => RawStorage.clear());
 
-it('Começar leva à tela principal e grava que as boas-vindas foram vistas', async () => {
-  const view = await openLastStep();
-  await act(async () => { fireEvent.press(view.getByText('Começar')); });
-  await waitFor(() => expect(view.getByText('TELA PRINCIPAL')).toBeTruthy());
-  await waitFor(async () => expect(await RawStorage.getItem('@horizonte:onboarding')).toBe('true'));
-}, 40000);
+// 24/12/2026: 'Começar leva à tela principal e grava que as boas-vindas foram vistas' removido, coberto por 'Começar não espera um download da nuvem em andamento'
 
 it('Começar não espera um download da nuvem em andamento', async () => {
   const view = await openLastStep();

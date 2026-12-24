@@ -34,6 +34,8 @@ function AppContent() {
   // Celular: quando a nuvem traz dados novos, a loja recarrega do armazenamento.
   const { reloadData } = useStoreContext()
   useEffect(() => cloudBridge?.sync.onRemoteChange(() => { void reloadData() }), [reloadData])
+  // Com o app aberto, o que vem da nuvem entra pela fila de gravações da loja, que recarrega em seguida.
+  useEffect(() => cloudBridge?.sync.setGate(job => reloadData(job)), [reloadData])
 
   // PC: o servidor local sincroniza com a nuvem a cada minuto; quando chegam dados novos, o app recarrega sozinho.
   useEffect(() => {
@@ -43,7 +45,7 @@ function AppContent() {
       try {
         const status = await (await fetch('/api/cloud/status')).json()
         if (typeof status.revision !== 'number') return
-        if (revision !== null && status.revision !== revision) { await refreshServerStorage(); await reloadData() }
+        if (revision !== null && status.revision !== revision) await reloadData(refreshServerStorage) // antes: { await refreshServerStorage(); await reloadData() }
         revision = status.revision
       } catch { /* servidor ou nuvem indisponível: tenta de novo no próximo ciclo */ }
     }

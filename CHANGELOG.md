@@ -5,6 +5,24 @@ Regra: toda atualização entregue aumenta a versão em `package.json` (e `app.j
 - **Novidade** (tela, recurso, mudança visível): 1.0.0 → 1.1.0
 - **Mudança grande/incompatível**: 1.x → 2.0.0
 
+## 1.5.0 — 24/12/2026
+Atualize o PC e o celular antes de criar um projeto do tipo novo: a 1.4.4 mostra esse projeto como "estourou" e, ao editar, troca o tipo dele.
+- **Projetos, novo tipo "Só controle de gastos":** sem orçamento, só para saber quanto foi gasto. Mostra o total, os lançamentos, o gasto por categoria e quanto falta pagar. Aparece também na tela inicial e na janela de lançamentos do projeto.
+- Correção: ao editar um projeto com orçamento em centavos (ex.: R$ 19,99), o campo podia abrir com um valor muito maior.
+
+## 1.4.4 — 24/12/2026
+Substitui a 1.4.3, que no celular não lia, não gravava nem sincronizava ("Cannot read property 'getAllKeys' of undefined").
+- **Correção importante (celular):** lançamento aparecia e sumia. Na montagem do APK, parte do app gravava direto no aparelho, sem passar pela sincronização: o lançamento nunca subia e o download seguinte o apagava.
+- Celular: lançamento antigo que ficou só no aparelho é enviado para a nuvem, se ela não mudou desde a última sincronização.
+- Cartões: a barra do mês ocupa toda a largura. Tocar no nome do mês volta ao mês atual (o botão "Mês atual" saiu) e segurar abre a escolha de outro mês.
+- Horizonte: a agenda voltou a mostrar todos os dias, com entradas, saídas, meta, saldo e se sobrou ou se gastou a mais. Ela fica abaixo do gráfico, e os três cards ficam ao lado dele.
+
+## 1.4.3 — 24/12/2026
+Sincronização entre celular e PC. Atualize o celular e todos os PCs: um aparelho na versão antiga ainda pode atrapalhar os outros.
+- **Correção importante:** lançamento feito no celular aparecia e sumia. O registro interno que desfaz uma gravação interrompida ia para a nuvem e desfazia lançamentos em outro aparelho. Agora fica só no aparelho que o criou.
+- Lançamentos e contas de aparelhos diferentes são juntados um a um. Antes, a lista inteira entrava em conflito e o celular parava de enviar. Só há conflito se o mesmo lançamento for alterado de forma diferente nos dois lados.
+- PC e celular: salvar logo depois que a nuvem trouxe novidades não apaga mais o que chegou de outro aparelho.
+
 ## 1.4.2 — 22/12/2026
 Tela de Novo/Editar lançamento:
 - PC: as listas (parcelas, contas, cartões, metas e projetos) e o calendário abrem por cima da janela, sem cortar. A janela aproveita melhor monitores grandes, sem a faixa escura atrás, e a barra de rolagem é escura.

@@ -1,7 +1,7 @@
 import { Transaction } from '../constants/types';
 import { buildTotalsData, isInTotalsPeriod, totalsDaysElapsed } from '../lib/totals';
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Dimensions, PixelRatio, Platform, StyleSheet } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 import { TotaisScreen } from '../components/screens/TotaisScreen';
 
@@ -65,14 +65,40 @@ it('mostra valores sem botão de ocultação, controla pendências e escolhe mê
 });
 
 it('usa os blocos Bento tanto no celular quanto no PC', () => {
-  for (const dims of [{ width: 390, height: 844, scale: 3, fontScale: 1 }, { width: 1400, height: 900, scale: 1, fontScale: 1 }]) {
-    mockDimensions = dims;
+  const selectorOf = (ui: ReturnType<typeof render>) => {
+    const seen = new Set<any>();
+    for (let n: any = ui.getByLabelText('Exibir gastos no debito'); n; n = n.parent) seen.add(n);
+    for (let n: any = ui.getByLabelText('Exibir gastos no credito'); n; n = n.parent) if (seen.has(n)) return n;
+    return null;
+  };
+  const check = (isWide: boolean) => {
     const ui = render(<TotaisScreen />);
     expect(ui.getByTestId('totais-hero')).toBeTruthy();
     expect(ui.getByText('Gastos por categoria')).toBeTruthy();
     expect(ui.getByText('Evolução: receitas x despesas')).toBeTruthy();
+    const selector = selectorOf(ui);
+    expect(selector).toBeTruthy();
+    const selectorStyle = StyleSheet.flatten(selector.props.style) as any;
+    if (isWide) expect(selectorStyle.alignSelf).toBeUndefined();
+    else expect(selectorStyle.alignSelf).toBe('stretch');
     fireEvent.press(ui.getByLabelText('Exibir gastos no credito'));
+    expect(ui.getByLabelText('Exibir gastos no credito').props.accessibilityState?.selected).toBe(true);
     ui.unmount();
-  }
+  };
+
   mockDimensions = { width: 390, height: 844, scale: 3, fontScale: 1 };
+  check(false);
+
+  const platformOs = jest.replaceProperty(Platform, 'OS', 'web');
+  const dims = jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 1400, height: 900, scale: 1, fontScale: 1 });
+  const fontScale = jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(1);
+  mockDimensions = { width: 1400, height: 900, scale: 1, fontScale: 1 };
+  try {
+    check(true);
+  } finally {
+    platformOs.restore();
+    dims.mockRestore();
+    fontScale.mockRestore();
+    mockDimensions = { width: 390, height: 844, scale: 3, fontScale: 1 };
+  }
 });

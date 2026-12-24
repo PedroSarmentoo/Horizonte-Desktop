@@ -7,6 +7,7 @@ import { useStoreContext } from '@/context/StoreContext';
 import { formatCurrency } from '@/lib/utils';
 import { TransactionItem } from './TransactionItem';
 import { financialDate } from '@/lib/financialDate';
+import { EMPTY_PROJECT } from '@/lib/financialIndex';
 
 interface Props {
   project: Project | null;
@@ -25,10 +26,18 @@ export function ProjectTransactionsModal({ project, onClose }: Props) {
       .sort((a, b) => financialDate(b.date).getTime() - financialDate(a.date).getTime());
   }, [project, transactions]);
 
+  const isGastos = project?.kind === 'gastos';
+
   const totalSpent = useMemo(() => {
     if (!project) return 0;
     return getProjectSpent(project.id);
   }, [project, getProjectSpent]);
+
+  const pending = useMemo(() => {
+    if (!project) return 0;
+    const stats = financialIndex?.projects?.get(project.id) || EMPTY_PROJECT;
+    return Math.max(0, Math.round((stats.spent - stats.realisedSpent) * 100) / 100);
+  }, [project, financialIndex]);
 
   const progress = useMemo(() => {
     if (!project) return 0;
@@ -37,7 +46,8 @@ export function ProjectTransactionsModal({ project, onClose }: Props) {
 
   const isOverBudget = useMemo(() => {
     if (!project) return false;
-    return totalSpent > project.targetBudget;
+    // Original: return totalSpent > project.targetBudget;
+    return project.kind !== 'gastos' && totalSpent > project.targetBudget;
   }, [project, totalSpent]);
 
   const renderItem = useCallback(({ item: tx }: { item: Transaction }) => {
@@ -72,24 +82,42 @@ export function ProjectTransactionsModal({ project, onClose }: Props) {
           </View>
 
           <View style={styles.summaryContainer}>
-            <View style={[styles.progressBarBg, { backgroundColor: colors.border }]}>
-              <View
-                style={[
-                  styles.progressBarFill,
-                  {
-                    backgroundColor: isOverBudget ? colors.destructive : project.color,
-                    width: `${progress * 100}%`
-                  }
-                ]}
-              />
-            </View>
+            {!isGastos && (
+              <View style={[styles.progressBarBg, { backgroundColor: colors.border }]}>
+                <View
+                  style={[
+                    styles.progressBarFill,
+                    {
+                      backgroundColor: isOverBudget ? colors.destructive : project.color,
+                      width: `${progress * 100}%`
+                    }
+                  ]}
+                />
+              </View>
+            )}
             <View style={styles.summaryTextRow}>
-              <Text style={[styles.summarySpent, { color: isOverBudget ? colors.destructive : colors.foreground }]}>
-                Comprometido: {money(totalSpent)}
-              </Text>
-              <Text style={[styles.summaryBudget, { color: colors.mutedForeground }]}>
-                Orçamento: <Text style={{ color: colors.foreground, fontWeight: '600' }}>{money(project.targetBudget)}</Text>
-              </Text>
+              {isGastos ? (
+                <>
+                  <Text style={[styles.summarySpent, { color: colors.foreground }]}>
+                    Total gasto: {money(totalSpent)}
+                  </Text>
+                  {pending > 0 && (
+                    <Text style={[styles.summaryBudget, { color: colors.mutedForeground }]}>
+                      Falta pagar: <Text style={{ color: colors.foreground, fontWeight: '600' }}>{money(pending)}</Text>
+                    </Text>
+                  )}
+                </>
+              ) : (
+                <>
+                  {/* Original: sempre exibia Comprometido e Orçamento sem ramificar por isGastos */}
+                  <Text style={[styles.summarySpent, { color: isOverBudget ? colors.destructive : colors.foreground }]}>
+                    Comprometido: {money(totalSpent)}
+                  </Text>
+                  <Text style={[styles.summaryBudget, { color: colors.mutedForeground }]}>
+                    Orçamento: <Text style={{ color: colors.foreground, fontWeight: '600' }}>{money(project.targetBudget)}</Text>
+                  </Text>
+                </>
+              )}
             </View>
           </View>
 

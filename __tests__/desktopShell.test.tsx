@@ -14,18 +14,16 @@ const setup = (activeTab: any = 'saldos') => {
 
 it('mostra todos os itens do menu lateral e o conteúdo', () => {
   jest.spyOn(require('react-native'), 'useWindowDimensions').mockReturnValue({ width: 1280, height: 800, scale: 1, fontScale: 1 });
-  const { ui } = setup();
+  const { ui, onTabChange } = setup();
   for (const item of SIDEBAR_ITEMS) expect(ui.getByLabelText(item.label)).toBeTruthy();
   expect(ui.getByText('conteúdo')).toBeTruthy();
+  fireEvent.press(ui.getByLabelText('Totais'));
+  expect(onTabChange).toHaveBeenCalledWith('totais');
 });
 
 afterEach(() => jest.restoreAllMocks());
 
-it('troca de aba ao tocar em um item', () => {
-  const { ui, onTabChange } = setup();
-  fireEvent.press(ui.getByLabelText('Totais'));
-  expect(onTabChange).toHaveBeenCalledWith('totais');
-});
+// 24/12/2026: 'troca de aba ao tocar em um item' juntado em 'mostra todos os itens do menu lateral e o conteúdo'
 
 it('marca o item ativo; telas de layout contam como Menu', () => {
   const { ui } = setup('home_layout');

@@ -89,9 +89,18 @@ it('oferece cancelamento claro para reabrir uma fatura paga por engano', async (
     expect(mockStore.reverseCardPayment).toHaveBeenCalledWith('payment-1');
 });
 it('oferece cadastro quando não há cartões', () => { mockStore.accounts = []; refresh(); const onManageAccounts = jest.fn(); const s = render(<CartaoScreen onManageAccounts={onManageAccounts}/>); fireEvent.press(s.getByText('Cadastrar cartão')); expect(onManageAccounts).toHaveBeenCalled(); });
+it('tocar no nome do mês volta ao mês atual, sem botão separado', () => {
+    const s = render(<CartaoScreen />);
+    expect(s.queryByText('Mês atual')).toBeNull();
+    fireEvent.press(s.getByLabelText('Fatura do próximo mês'));
+    fireEvent.press(s.getByLabelText('Fatura do próximo mês'));
+    expect(s.getByText('janeiro de 2027')).toBeTruthy();
+    fireEvent.press(s.getByLabelText('Ir para o mês atual'));
+    expect(s.getByText('novembro de 2026')).toBeTruthy();
+});
 it('permite escolher competência sem navegar por todos os meses', () => {
     const s = render(<CartaoScreen />);
-    fireEvent.press(s.getByLabelText('Escolher competência'));
+    fireEvent(s.getByLabelText('Ir para o mês atual'), 'longPress'); // antes: press em 'Escolher competência'
     fireEvent.changeText(s.getByLabelText('Competência da fatura'), '02/2027');
     fireEvent.press(s.getByText('Consultar competência'));
     expect(s.getByText('fevereiro de 2027')).toBeTruthy();

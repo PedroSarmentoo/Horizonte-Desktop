@@ -7,18 +7,19 @@ jest.mock('../lib/cloudBridge', () => ({ cloudBridge: null }));
 
 let mockStore: any;
 const mockTheme: any = { colors: require('../constants/theme').Colors.light, themeMode: 'system', primaryColor: '#007AFF', setThemeMode: jest.fn(), setPrimaryColor: jest.fn(), reloadTheme: jest.fn() };
-const mockPicker = { getDocumentAsync: jest.fn() };
-const mockFileSystem = { documentDirectory: 'file://documents/', writeAsStringAsync: jest.fn() };
-const mockSharing = { isAvailableAsync: jest.fn(async () => true), shareAsync: jest.fn() };
-const mockBackup = { createBackup: jest.fn(async () => ({ version: '2.0', data: {} })), parseBackup: jest.fn((value) => ({ data: { transactions: value?.data?.transactions || [] }, legacy: false })) };
 
 jest.mock('../context/StoreContext', () => ({ useStoreContext: () => mockStore }));
 jest.mock('../hooks/useTheme', () => ({ useTheme: () => mockTheme }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: ({ name }: any) => require('react').createElement(require('react-native').Text, null, name) }));
-jest.mock('expo-file-system', () => mockFileSystem);
-jest.mock('expo-sharing', () => mockSharing);
-jest.mock('expo-document-picker', () => mockPicker);
-jest.mock('@/lib/backup', () => mockBackup);
+jest.mock('expo-file-system', () => ({ documentDirectory: 'file://documents/', EncodingType: { UTF8: 'utf8' }, writeAsStringAsync: jest.fn() }));
+jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(async () => true), shareAsync: jest.fn() }));
+jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
+jest.mock('@/lib/backup', () => ({ createBackup: jest.fn(async () => ({ version: '2.0', data: {} })), parseBackup: jest.fn((value) => ({ data: { transactions: value?.data?.transactions || [] }, legacy: false })) }));
+// 24/12/2026: antes eram constantes usadas dentro do jest.mock; o import da tela rodava antes delas e recebia undefined.
+const mockFileSystem = jest.requireMock('expo-file-system');
+const mockSharing = jest.requireMock('expo-sharing');
+const mockPicker = jest.requireMock('expo-document-picker');
+const mockBackup = jest.requireMock('@/lib/backup');
 jest.mock('../components/TagManagementModal', () => ({ TagManagementModal: ({ visible }: any) => visible ? require('react').createElement(require('react-native').Text, null, 'Categorias abertas') : null }));
 jest.mock('../components/AdjustmentManagementModal', () => ({ AdjustmentManagementModal: ({ visible }: any) => visible ? require('react').createElement(require('react-native').Text, null, 'Ajustes abertos') : null }));
 
@@ -47,11 +48,55 @@ it('aciona todas as navegações, modais de gerenciamento e aparência', () => {
 });
 
 it('despacha backup, restauração cancelada e exportação sem tocar em dados reais', async () => {
-  const ui = screen();
-  await act(async () => { fireEvent.press(ui.getByText('Criar Backup de Segurança')); });
-  await act(async () => { fireEvent.press(ui.getByText('Restaurar Backup')); });
-  await act(async () => { fireEvent.press(ui.getByText('Exportar para Excel (CSV)')); });
-  expect(mockStore.restoreBackup).not.toHaveBeenCalled();
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  try {
+    const ui = screen();
+    await act(async () => { fireEvent.press(ui.getByText('Criar Backup de Segurança')); });
+    await waitFor(() => {
+      expect(mockSharing.shareAsync).toHaveBeenCalledTimes(1);
+      expect(ui.queryByText('Preparando...')).toBeNull();
+    });
+    expect(mockBackup.createBackup).toHaveBeenCalledTimes(1);
+    expect(mockFileSystem.writeAsStringAsync).toHaveBeenNthCalledWith(
+      1,
+      expect.stringMatching(/Horizonte_Backup_.*\.json$/),
+      JSON.stringify({ version: '2.0', data: {} }),
+      { encoding: 'utf8' },
+    );
+    expect(mockSharing.shareAsync).toHaveBeenNthCalledWith(
+      1,
+      expect.stringMatching(/Horizonte_Backup_.*\.json$/),
+      expect.objectContaining({ mimeType: 'application/json' }),
+    );
+
+    await act(async () => { fireEvent.press(ui.getByText('Restaurar Backup')); });
+    await waitFor(() => {
+      expect(mockPicker.getDocumentAsync).toHaveBeenCalledTimes(1);
+      expect(ui.queryByText('Lendo...')).toBeNull();
+    });
+    expect(mockBackup.parseBackup).not.toHaveBeenCalled();
+    expect(mockStore.restoreBackup).not.toHaveBeenCalled();
+
+    await act(async () => { fireEvent.press(ui.getByText('Exportar para Excel (CSV)')); });
+    await waitFor(() => {
+      expect(mockSharing.shareAsync).toHaveBeenCalledTimes(2);
+      expect(ui.queryByText('Exportando...')).toBeNull();
+    });
+    expect(mockFileSystem.writeAsStringAsync).toHaveBeenNthCalledWith(
+      2,
+      expect.stringMatching(/Horizonte_Relatorio_.*\.csv$/),
+      expect.stringContaining('Mercado'),
+      { encoding: 'utf8' },
+    );
+    expect(mockSharing.shareAsync).toHaveBeenNthCalledWith(
+      2,
+      expect.stringMatching(/Horizonte_Relatorio_.*\.csv$/),
+      expect.objectContaining({ mimeType: 'text/csv' }),
+    );
+    expect(alert.mock.calls.filter(([title]) => title === 'Erro')).toEqual([]);
+  } finally {
+    alert.mockRestore();
+  }
 });
 
 it('solicita confirmação antes de sincronizar, remover ajustes e apagar dados', () => {

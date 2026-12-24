@@ -4,20 +4,16 @@ import { Account } from '../constants/types';
 
 describe('utils.ts', () => {
   describe('formatCurrency', () => {
-    it('should format positive values correctly', () => {
+    it('should format positive, zero, and negative values correctly', () => {
       expect(formatCurrency(1500.5)).toContain('1.500,50');
       // Depending on the Node.js environment, the currency symbol might vary slightly in spacing
       // but it should contain the formatted number.
-    });
-
-    it('should format zero correctly', () => {
       expect(formatCurrency(0)).toContain('0,00');
-    });
-
-    it('should format negative values correctly', () => {
       expect(formatCurrency(-50.25)).toContain('50,25');
       expect(formatCurrency(-50.25)).toContain('-');
     });
+
+    // 24/12/2026: 'should format zero correctly' e 'should format negative values correctly' juntado em 'should format positive, zero, and negative values correctly'
   });
 
   describe('getInvoiceForTx', () => {
